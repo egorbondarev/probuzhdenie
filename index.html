@@ -1,0 +1,2505 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ПРОБУЖДЕНИЕ · Бункер-33</title>
+<style>
+:root{
+  --ink:#d9d2c4;
+  --dim:#a9a193;
+  --rust:#c2542a;
+  --rust2:#e8792f;
+  --cold:#5f8f9c;
+  --ok:#7fae5a;
+  --bad:#b6372a;
+  --pane:rgba(8,9,9,.86);
+  --line:rgba(217,210,196,.24);
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#050505;overflow:hidden}
+body{
+  font-family:"Courier New",ui-monospace,monospace;
+  color:var(--ink);
+  display:flex;align-items:center;justify-content:center;
+  user-select:none;
+}
+#stage{
+  position:relative;
+  width:min(100vw, calc(100vh * 1000 / 620));
+  aspect-ratio:1000/620;
+  container-type:size;
+  overflow:hidden;
+  background:#070707;
+  box-shadow:0 0 120px rgba(0,0,0,.9) inset, 0 0 0 1px #141414;
+}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:none}
+
+/* ---------- HUD ---------- */
+#hud{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s}
+#hud.on{opacity:1}
+.hud-top{position:absolute;top:2cqw;left:2cqw;right:2cqw;display:flex;justify-content:space-between;gap:1cqw}
+.hud-bottom{position:absolute;bottom:2cqw;left:2cqw;right:2cqw;display:flex;gap:1cqw;align-items:flex-end}
+.panel{
+  background:var(--pane);
+  border:1px solid var(--line);
+  padding:.7cqw 1cqw;
+  backdrop-filter:blur(2px);
+  max-width:52cqw;
+}
+.panel.wide{flex:1}
+.lbl{
+  font-size:max(7px,.72cqw); letter-spacing:.28em; color:var(--dim);
+  margin-bottom:.45cqw; text-transform:uppercase;
+}
+#task{font-size:max(11px,1.25cqw); line-height:1.35; color:#f6eeda;text-shadow:0 1px 3px #000}
+#floor{font-size:max(10px,1.1cqw); color:var(--rust2); letter-spacing:.12em}
+
+.bars{display:flex;gap:1.2cqw;align-items:center}
+.bar{
+  position:relative;height:max(6px,.62cqw);flex:1;min-width:5cqw;
+  background:rgba(255,255,255,.08);border:1px solid rgba(0,0,0,.5);
+}
+.bar span{position:absolute;inset:0;width:100%;transform-origin:left;transition:transform .12s linear}
+.bar i{
+  position:absolute;left:0;top:calc(100% + .25cqw);
+  font-style:normal;font-size:max(6px,.62cqw);letter-spacing:.18em;color:var(--dim);
+}
+.bar.hp span{background:linear-gradient(90deg,#8f2b1e,#d1482c)}
+.bar.st span{background:linear-gradient(90deg,#3f5f74,#6f9bb0)}
+.bar.fl span{background:linear-gradient(90deg,#6b5a20,#c9a83c)}
+.bar.fl span.off{background:#2a2a2a}
+
+.inv{display:flex;gap:.7cqw;align-items:center;min-height:2.1cqw}
+.slot{
+  width:2.1cqw;height:2.1cqw;min-width:22px;min-height:22px;
+  border:1px solid var(--line);display:grid;place-items:center;
+  font-size:max(9px,1cqw);color:var(--dim);position:relative;
+}
+.slot.has{color:var(--ink);border-color:rgba(232,121,47,.5);background:rgba(232,121,47,.09)}
+.slot b{position:absolute;right:1px;bottom:-1px;font-size:max(7px,.62cqw);color:var(--rust2)}
+
+.gun{display:flex;align-items:baseline;gap:1cqw;min-height:2.1cqw}
+.gun span{font-size:max(8px,.82cqw);letter-spacing:.14em;color:#e3d8c2}
+.gun b{font-size:max(11px,1.35cqw);letter-spacing:.06em;color:var(--rust2)}
+.gun b.low{color:#e0512f}
+.gun b.empty{color:#8a3a2a}
+#pGun{min-width:12cqw}
+.hidden{display:none !important}
+
+#alert{
+  position:absolute;left:50%;top:11cqw;transform:translateX(-50%);
+  text-align:center;opacity:0;transition:opacity .25s;width:34cqw;
+}
+#alert.on{opacity:1}
+#alertTxt{
+  font-size:max(10px,1.05cqw);letter-spacing:.3em;color:#e0b53f;
+  text-shadow:0 0 12px rgba(224,181,63,.5);margin-bottom:.5cqw;
+}
+#alertTxt.hunt{color:#e0512f;text-shadow:0 0 14px rgba(224,81,47,.6)}
+#alertBar{height:2px;background:rgba(255,255,255,.12)}
+#alertBar i{display:block;height:100%;width:100%;background:#e0b53f;transform-origin:left;transition:transform .1s linear}
+
+#subs{
+  position:absolute;left:50%;bottom:9cqw;transform:translateX(-50%);
+  width:60cqw;text-align:center;font-size:max(10px,1.15cqw);
+  color:#cfc6b4;line-height:1.45;text-shadow:0 2px 10px #000;
+}
+#subs span{opacity:0;transition:opacity .45s}
+#subs span.on{opacity:1}
+
+/* ---------- SCREENS ---------- */
+.screen{
+  position:absolute;inset:0;display:none;
+  align-items:center;justify-content:center;
+  background:radial-gradient(circle at 50% 45%, rgba(20,18,16,.72), rgba(3,3,3,.96) 78%);
+  padding:3cqw;
+}
+.screen.show{display:flex}
+.card{
+  width:min(62cqw,720px);border:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(18,17,15,.95),rgba(8,8,8,.97));
+  padding:3.2cqw 3.6cqw;
+  box-shadow:0 30px 90px rgba(0,0,0,.8), 0 0 0 1px rgba(0,0,0,.6) inset;
+  position:relative;
+}
+.card::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 3px);
+}
+.card.small{width:min(38cqw,420px);text-align:center}
+.kicker{font-size:max(8px,.82cqw);letter-spacing:.42em;color:var(--rust);margin-bottom:1cqw}
+h1{
+  font-size:max(26px,5.2cqw);margin:0;line-height:.95;letter-spacing:.06em;
+  color:#efe6d2;text-shadow:0 0 40px rgba(194,84,42,.35);
+}
+h2{font-size:max(16px,2.2cqw);margin:0 0 1.4cqw;letter-spacing:.14em;color:#efe6d2}
+.sub{font-size:max(9px,.92cqw);letter-spacing:.34em;color:var(--dim);margin:.9cqw 0 1.6cqw}
+.body{font-size:max(10px,1.12cqw);line-height:1.6;color:#b9b1a2;margin:0 0 1.8cqw}
+.keys{display:flex;flex-wrap:wrap;gap:.55cqw 1.4cqw;margin-bottom:2cqw}
+.keys span{font-size:max(8px,.85cqw);color:var(--dim);letter-spacing:.06em}
+.keys b{color:var(--ink);letter-spacing:.1em}
+.actions{display:flex;gap:1cqw;flex-wrap:wrap}
+.actions.col{flex-direction:column;margin-top:1cqw}
+.btn{
+  font-family:inherit;font-size:max(9px,1cqw);letter-spacing:.22em;
+  padding:1cqw 1.7cqw;background:transparent;color:var(--ink);
+  border:1px solid rgba(217,210,196,.3);cursor:pointer;
+  transition:background .15s,border-color .15s,color .15s,transform .08s;
+}
+.btn:hover{background:rgba(232,121,47,.14);border-color:var(--rust2);color:#fff}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:rgba(194,84,42,.2);border-color:var(--rust);color:#f3e7d6}
+.btn.primary:hover{background:rgba(194,84,42,.42)}
+.foot{margin-top:1.6cqw;font-size:max(7px,.72cqw);letter-spacing:.2em;color:#5d5850}
+.rules{margin:0 0 2cqw;padding-left:1.4cqw;font-size:max(9px,1.02cqw);line-height:1.7;color:#b3ab9c}
+.rules li{margin-bottom:.7cqw}
+.rules b{color:#e8dcc4}
+.stats{display:flex;gap:2cqw;margin-bottom:2cqw;font-size:max(8px,.86cqw);color:var(--dim);letter-spacing:.1em;flex-wrap:wrap}
+.stats b{display:block;color:var(--ink);font-size:max(12px,1.6cqw);letter-spacing:.04em;margin-top:.3cqw}
+
+@container (max-height: 560px){
+  .card{padding:2cqw 2.4cqw}
+  h1{font-size:max(20px,3.6cqw)}
+  .body{display:none}
+  .keys{gap:.35cqw 1cqw;margin-bottom:1.2cqw}
+  .sub{margin:.5cqw 0 .9cqw}
+  .rules{font-size:max(8px,.85cqw);line-height:1.45;margin-bottom:1.2cqw}
+  .rules li{margin-bottom:.35cqw}
+  .btn{padding:.7cqw 1.2cqw}
+  .foot{display:none}
+  .stats{margin-bottom:1.2cqw}
+}
+
+/* ---------- INTRO ---------- */
+#intro{
+  background:radial-gradient(circle at 50% 50%, rgba(14,13,12,.86), rgba(2,2,2,.99) 70%);
+  cursor:pointer;
+}
+.intro-wrap{
+  width:min(72cqw,860px);text-align:left;
+}
+.intro-line{
+  font-size:max(12px,1.55cqw);line-height:1.9;color:#ece2cd;font-weight:700;
+  white-space:pre-wrap;letter-spacing:.04em;
+  text-shadow:0 0 24px rgba(0,0,0,.9);
+  min-height:8cqw;
+}
+.intro-line .red{color:#d8542f}
+.intro-line .dim{color:#8b8478}
+.intro-next{
+  margin-top:3cqw;font-size:max(9px,.95cqw);letter-spacing:.34em;color:#a49b8b;
+  opacity:0;transition:opacity .4s;
+}
+.intro-next.on{opacity:1}
+@container (max-height: 560px){
+  .intro-line{font-size:max(10px,1.25cqw);line-height:1.6}
+  .intro-next{margin-top:1.6cqw}
+}
+
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="panel" id="pTask">
+        <div class="lbl">ЗАДАЧА</div>
+        <div id="task">—</div>
+      </div>
+      <div class="panel" id="pFloor">
+        <div class="lbl">БУНКЕР-33</div>
+        <div id="floor">ПОДВАЛ</div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="panel wide" id="pBars">
+        <div class="lbl">СОСТОЯНИЕ</div>
+        <div class="bars">
+          <div class="bar hp"><span></span><i>HP</i></div>
+          <div class="bar st"><span></span><i>ВЫНОСЛИВОСТЬ</i></div>
+          <div class="bar fl"><span></span><i>ФОНАРЬ</i></div>
+        </div>
+      </div>
+      <div class="panel" id="pGun">
+        <div class="lbl">ОРУЖИЕ</div>
+        <div class="gun"><span id="gunName">БЕЗ ОРУЖИЯ</span><b id="gunAmmo">—</b></div>
+      </div>
+      <div class="panel" id="pInv">
+        <div class="lbl">ИНВЕНТАРЬ</div>
+        <div id="inv" class="inv"></div>
+      </div>
+    </div>
+
+    <div id="alert"><div id="alertTxt"></div><div id="alertBar"><i></i></div></div>
+    <div id="subs"></div>
+  </div>
+
+  <!-- MENU -->
+  <section class="screen show" id="menu">
+    <div class="card">
+      <div class="kicker">СССР · 1987 → 2033</div>
+      <h1>ПРОБУЖДЕНИЕ</h1>
+      <div class="sub">БУНКЕР-33 · ХОРРОР</div>
+      <p class="body">Твой вертолёт сбит над Кольским полуостровом. Внизу — сеть подвалов,
+      где сорок шесть лет ждал приказания проект «Вихрь». Третья мировая началась.
+      Они проснулись.<br /><br />
+      Глава 1 — выбраться из подвала. Глава 2 — деревня в лесу, Desert Eagle и M16A1,
+      точка эвакуации на восточном краю.</p>
+      <div class="keys">
+        <span><b>WASD</b> движение</span><span><b>МЫШЬ</b> прицел</span>
+        <span><b>ЛКМ</b> огонь</span><span><b>R</b> перезарядка</span>
+        <span><b>1 / 2</b> оружие</span><span><b>SHIFT</b> бег</span>
+        <span><b>E</b> взаимодействие</span><span><b>F</b> фонарь</span>
+        <span><b>ПРОБЕЛ</b> задержать дыхание</span><span><b>ESC</b> пауза</span>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="btnStart">ГЛАВА 1 · ПОДВАЛ</button>
+        <button class="btn" id="btnLevel2">ГЛАВА 2 · ДЕРЕВНЯ</button>
+        <button class="btn" id="btnHow">КАК ИГРАТЬ</button>
+      </div>
+      <div class="foot">Звук включается кликом. Наушники обязательны.</div>
+    </div>
+  </section>
+
+  <!-- INTRO -->
+  <section class="screen" id="intro">
+    <div class="intro-wrap">
+      <div class="intro-line" id="introLine"></div>
+      <div class="intro-next" id="introNext">ПРОБЕЛ / КЛИК — ДАЛЬШЕ</div>
+    </div>
+  </section>
+
+  <!-- PAUSE -->
+  <section class="screen" id="pause">
+    <div class="card small">
+      <h2>ПАУЗА</h2>
+      <div class="actions col">
+        <button class="btn primary" id="btnResume">ПРОДОЛЖИТЬ</button>
+        <button class="btn" id="btnRestart">НАЧАТЬ ЗАНОВО</button>
+        <button class="btn" id="btnQuit">В ГЛАВНОЕ МЕНЮ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW -->
+  <section class="screen" id="how">
+    <div class="card">
+      <h2>КАК ИГРАТЬ</h2>
+      <ul class="rules">
+        <li><b>Фонарь</b> — твоё оружие и твоё проклятие. Роботы видят свет и слышат шаги. Без него ты ничего не найдёшь.</li>
+        <li><b>Прячься</b> в шкафах и под столами (<b>E</b>). Они не ищут внутри — если не видели, как ты туда влез.</li>
+        <li><b>Не беги</b> рядом с ними: бег слышно на полэтажа. Шаг тише, присед — почти бесшумен.</li>
+        <li><b>Задерживай дыхание</b> (<b>ПРОБЕЛ</b>), когда они рядом: паника выдаёт тебя быстрее, чем шаги.</li>
+        <li>Собирай <b>детали</b>, <b>карты доступа</b> и <b>батареи</b>. Три предохранителя — и вентиляция откроет выход.</li>
+        <li>Робота нельзя убить. Его можно <b>обмануть</b>: бросить предмет, заманить в комнату, захлопнуть дверь.</li>
+        <li><b>Деревня.</b> Desert Eagle — 9 патронов, бьёт наповал; M16A1 — очередь на 30. <b>R</b> — перезарядка, <b>1/2</b> — смена ствола. Пули и стены работают по-настоящему: укрытие держит.</li>
+        <li>На точке эвакуации надо <b>удержаться 26 секунд</b>: борт садится только по шашке, а с окраин идёт подкрепление.</li>
+      </ul>
+      <div class="actions"><button class="btn primary" id="btnHowBack">ПОНЯТНО</button></div>
+    </div>
+  </section>
+
+  <!-- END -->
+  <section class="screen" id="over">
+    <div class="card">
+      <div class="kicker" id="overKicker">КОНЕЦ</div>
+      <h1 id="overTitle">ТЫ НЕ ДОЖДАЛСЯ РАССВЕТА</h1>
+      <p class="body" id="overBody">—</p>
+      <div class="stats" id="overStats"></div>
+      <div class="actions">
+        <button class="btn primary hidden" id="btnNext">ВЫЙТИ НАРУЖУ ▸</button>
+        <button class="btn primary" id="btnAgain">ЕЩЁ РАЗ</button>
+        <button class="btn" id="btnMenu">В МЕНЮ</button>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+/* ============================================================
+   ПРОБУЖДЕНИЕ · БУНКЕР-33
+   Кольский полуостров, март 2033. Проект «Вихрь» проснулся.
+   ============================================================ */
+(() => {
+'use strict';
+
+const W = 1000, H = 620;
+
+// ---------- DOM ----------
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const els = {
+  stage: document.getElementById('stage'),
+  hud: document.getElementById('hud'),
+  task: document.getElementById('task'),
+  floor: document.getElementById('floor'),
+  inv: document.getElementById('inv'),
+  bars: {
+    hp: document.querySelector('.bar.hp span'),
+    st: document.querySelector('.bar.st span'),
+    fl: document.querySelector('.bar.fl span')
+  },
+  alert: document.getElementById('alert'),
+  alertTxt: document.getElementById('alertTxt'),
+  alertBar: document.querySelector('#alertBar i'),
+  subs: document.getElementById('subs'),
+  menu: document.getElementById('menu'),
+  pause: document.getElementById('pause'),
+  how: document.getElementById('how'),
+  over: document.getElementById('over'),
+  overKicker: document.getElementById('overKicker'),
+  overTitle: document.getElementById('overTitle'),
+  overBody: document.getElementById('overBody'),
+  overStats: document.getElementById('overStats'),
+  intro: document.getElementById('intro'),
+  introLine: document.getElementById('introLine'),
+  introNext: document.getElementById('introNext'),
+  chapter: document.getElementById('chapter'),
+  btnAgain: document.getElementById('btnAgain'),
+  gunName: document.getElementById('gunName'),
+  gunAmmo: document.getElementById('gunAmmo')
+};
+const $ = id => document.getElementById(id);
+
+// ---------- utils ----------
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[(Math.random() * arr.length) | 0];
+const angTo = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+function angDiff(a, b) {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const l2 = dx * dx + dy * dy || 1;
+  let t = ((px - ax) * dx + (py - ay) * dy) / l2;
+  t = clamp(t, 0, 1);
+  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+}
+function circleRect(cx, cy, r, R) {
+  const nx = clamp(cx, R.x, R.x + R.w);
+  const ny = clamp(cy, R.y, R.y + R.h);
+  return (cx - nx) ** 2 + (cy - ny) ** 2 < r * r;
+}
+function clearPath(x1, y1, x2, y2, r) {
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  const steps = Math.max(1, Math.ceil(len / 12));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, px = x1 + (x2 - x1) * t, py = y1 + (y2 - y1) * t;
+    for (const w of level.walls) if (circleRect(px, py, r, w)) return false;
+    for (const d of doors) if (d.closed && circleRect(px, py, r, d)) return false;
+  }
+  return true;
+}
+function sightSet() {
+  const out = level.walls.slice();
+  for (const d of doors) if (d.closed) out.push(d);
+  return out;
+}
+function losBlocked(x1, y1, x2, y2, walls) {
+  if (!walls) walls = sightSet();
+  const steps = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 14);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps, px = x1 + (x2 - x1) * t, py = y1 + (y2 - y1) * t;
+    for (const w of walls) {
+      if (w.see === false) continue;
+      if (px > w.x && px < w.x + w.w && py > w.y && py < w.y + w.h) return true;
+    }
+  }
+  return false;
+}
+
+// ---------- level ----------
+// Планировка: 3 колонки x 2 ряда комнат, между ними коридорная решётка.
+// Каждая комната — коробка со стенами снаружи и проёмами в нужную сторону.
+const T = 12;
+const COLS = [
+  { x: 40,  w: 260 },   // 40..300
+  { x: 390, w: 260 },   // 390..650
+  { x: 740, w: 220 }    // 740..960
+];
+const ROWS = [
+  { y: 40,  h: 230 },   // 40..270
+  { y: 360, h: 220 }    // 360..580
+];
+
+function rectCut(r, g) {
+  if (g.x >= r.x + r.w || g.x + g.w <= r.x || g.y >= r.y + r.h || g.y + g.h <= r.y) return [r];
+  const out = [];
+  if (g.x > r.x) out.push({ x: r.x, y: r.y, w: g.x - r.x, h: r.h });
+  if (g.x + g.w < r.x + r.w) out.push({ x: g.x + g.w, y: r.y, w: r.x + r.w - (g.x + g.w), h: r.h });
+  const mx = Math.max(r.x, g.x), mw = Math.min(r.x + r.w, g.x + g.w) - mx;
+  if (mw > 0) {
+    if (g.y > r.y) out.push({ x: mx, y: r.y, w: mw, h: g.y - r.y });
+    if (g.y + g.h < r.y + r.h) out.push({ x: mx, y: g.y + g.h, w: mw, h: r.y + r.h - (g.y + g.h) });
+  }
+  return out.filter(o => o.w > 1 && o.h > 1);
+}
+
+// проём: сторона + диапазон вдоль стены
+function gapFor(r, side, a, b) {
+  const g = 6; // насколько проём шире толщины стены, чтобы наверняка её прорезать
+  if (side === 'N') return { x: a, y: r.y - T - g, w: b - a, h: T + g * 2 };
+  if (side === 'S') return { x: a, y: r.y + r.h - g, w: b - a, h: T + g * 2 };
+  if (side === 'W') return { x: r.x - T - g, y: a, w: T + g * 2, h: b - a };
+  return { x: r.x + r.w - g, y: a, w: T + g * 2, h: b - a };
+}
+
+const ROOMDEF = [
+  { id: 'crash', c: 0, r: 0, name: 'ОБЛОМКИ ВЕРТОЛЁТА', tint: '#3a352d',
+    gaps: [['E', 140, 215], ['S', 110, 185]] },
+  { id: 'hall',  c: 1, r: 0, name: 'МАШИННЫЙ ЗАЛ', tint: '#3b3730',
+    gaps: [['W', 120, 195], ['S', 450, 525], ['E', 140, 215]] },
+  { id: 'lab',   c: 2, r: 0, name: 'ЛАБОРАТОРИЯ «ВИХРЬ»', tint: '#3d382f',
+    gaps: [['W', 130, 205], ['S', 800, 875]] },
+  { id: 'store', c: 0, r: 1, name: 'СКЛАД ПРИПАСОВ', tint: '#37342b',
+    gaps: [['N', 110, 185], ['E', 430, 505]] },
+  { id: 'tech',  c: 1, r: 1, name: 'ГЕНЕРАТОРНАЯ', tint: '#343a37',
+    gaps: [['N', 450, 525], ['W', 430, 505], ['E', 420, 495], ['S', 470, 545]] },
+  { id: 'vent',  c: 2, r: 1, name: 'ВЕНТИЛЯЦИОННАЯ', tint: '#343a30',
+    gaps: [['N', 800, 875], ['W', 400, 475], ['S', 830, 905]] }
+];
+
+const ROOMS = {};
+const levelWalls = [];
+(function buildGeometry() {
+  // внешний контур
+  const ob = { x: 20, y: 20, w: 960, h: 580 };
+  levelWalls.push({ x: ob.x, y: ob.y, w: ob.w, h: T, concrete: true });
+  levelWalls.push({ x: ob.x, y: ob.y + ob.h - T, w: ob.w, h: T, concrete: true });
+  levelWalls.push({ x: ob.x, y: ob.y, w: T, h: ob.h, concrete: true });
+  levelWalls.push({ x: ob.x + ob.w - T, y: ob.y, w: T, h: ob.h, concrete: true });
+
+  for (const d of ROOMDEF) {
+    const box = { x: COLS[d.c].x, y: ROWS[d.r].y, w: COLS[d.c].w, h: ROWS[d.r].h };
+    ROOMS[d.id] = Object.assign({}, box, { name: d.name, tint: d.tint });
+    let rects = [
+      { x: box.x - T, y: box.y - T, w: box.w + 2 * T, h: T },
+      { x: box.x - T, y: box.y + box.h, w: box.w + 2 * T, h: T },
+      { x: box.x - T, y: box.y, w: T, h: box.h },
+      { x: box.x + box.w, y: box.y, w: T, h: box.h }
+    ];
+    for (const g of d.gaps) {
+      const gr = gapFor(box, g[0], g[1], g[2]);
+      rects = rects.flatMap(r => rectCut(r, gr));
+    }
+    for (const r of rects) levelWalls.push(Object.assign({ concrete: true }, r));
+  }
+})();
+
+function roomCenter(id) {
+  const r = ROOMS[id];
+  return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+}
+
+// ---------- оружие ----------
+const GUNS = {
+  deagle: {
+    name: 'DESERT EAGLE', cal: '.50 AE', mag: 9, reserve: 45, dmg: 82,
+    cd: 0.44, spread: 0.018, reload: 1.55, kick: 9, auto: false, pellets: 1,
+    tracer: 'rgba(255,224,160,.95)', sound: 'deagle'
+  },
+  m16: {
+    name: 'M16A1', cal: '5.56', mag: 30, reserve: 150, dmg: 27,
+    cd: 0.098, spread: 0.055, reload: 1.9, kick: 3.4, auto: true, pellets: 1,
+    tracer: 'rgba(255,210,130,.85)', sound: 'm16'
+  }
+};
+const GUN_ORDER = ['deagle', 'm16'];
+
+const LEVEL = {
+  id: 'bunker',
+  spawn: { x: 130, y: 150 },
+  items: [
+    { type: 'battery', x: 150, y: 118, label: 'Батарея для фонаря' },
+    { type: 'part',    x: 78,  y: 228, label: 'Деталь: реле' },
+    { type: 'fuse',    x: 600, y: 78,  label: 'ПРЕДОХРАНИТЕЛЬ' },
+    { type: 'part',    x: 428, y: 244, label: 'Деталь: катушка' },
+    { type: 'fuse',    x: 884, y: 232, label: 'ПРЕДОХРАНИТЕЛЬ' },
+    { type: 'battery', x: 784, y: 78,  label: 'Батарея для фонаря' },
+    { type: 'fuse',    x: 88,  y: 528, label: 'ПРЕДОХРАНИТЕЛЬ' },
+    { type: 'part',    x: 252, y: 402, label: 'Деталь: конденсатор' },
+    { type: 'battery', x: 620, y: 398, label: 'Батарея для фонаря' },
+    { type: 'part',    x: 452, y: 540, label: 'Деталь: конденсатор' }
+  ],
+  hides: [
+    { x: 58,  y: 56,  w: 44, h: 60, kind: 'locker' },
+    { x: 404, y: 56,  w: 44, h: 60, kind: 'cabinet' },
+    { x: 900, y: 56,  w: 44, h: 60, kind: 'locker' },
+    { x: 58,  y: 380, w: 44, h: 60, kind: 'cabinet' },
+    { x: 596, y: 500, w: 44, h: 60, kind: 'locker' },
+    { x: 900, y: 500, w: 44, h: 60, kind: 'locker' }
+  ],
+  doors: [
+    { id: 'labdoor', x: 728, y: 130, w: T, h: 75, closed: true }
+  ],
+  props: [
+    { x: 104, y: 92,  w: 78, h: 34, kind: 'heli' },
+    { x: 224, y: 180, w: 46, h: 40, kind: 'crate' },
+    { x: 500, y: 62,  w: 24, h: 116, kind: 'pillar' },
+    { x: 540, y: 202, w: 96, h: 30, kind: 'machine' },
+    { x: 762, y: 150, w: 34, h: 88, kind: 'console' },
+    { x: 168, y: 384, w: 62, h: 26, kind: 'shelf' },
+    { x: 168, y: 470, w: 62, h: 26, kind: 'shelf' },
+    { x: 480, y: 420, w: 76, h: 36, kind: 'gen' },
+    { x: 806, y: 420, w: 26, h: 118, kind: 'pillar' }
+  ]
+};
+
+LEVEL.walls = levelWalls.concat(LEVEL.props.map(pr => Object.assign({ solid: true }, pr)));
+
+/* ============================================================
+   ГЛАВА 2 · ДЕРЕВНЯ В ЛЕСУ
+   ============================================================ */
+const VILLAGE = {
+  id: 'village',
+  spawn: { x: 100, y: 520 },
+  evac: { x: 872, y: 82, w: 76, h: 92 },
+  items: [
+    { type: 'deagle', x: 264, y: 240, label: 'DESERT EAGLE · .50 AE' },
+    { type: 'm16',    x: 540, y: 252, label: 'M16A1 · 5.56' },
+    { type: 'ammo',   x: 344, y: 512, label: 'Патроны .50 AE', gun: 'deagle', n: 21 },
+    { type: 'ammo',   x: 470, y: 350, label: 'Магазины 5.56', gun: 'm16', n: 60 },
+    { type: 'ammo',   x: 806, y: 356, label: 'Магазины 5.56', gun: 'm16', n: 60 },
+    { type: 'medkit', x: 236, y: 150, label: 'Аптечка' },
+    { type: 'medkit', x: 700, y: 500, label: 'Аптечка' },
+    { type: 'medkit', x: 902, y: 214, label: 'Аптечка' }
+  ],
+  walls: [
+    /* лес по краю */
+    { x: 0,   y: 0,   w: 1000, h: 46, kind: 'forest' },
+    { x: 0,   y: 574, w: 1000, h: 46, kind: 'forest' },
+    { x: 0,   y: 0,   w: 46,   h: 620, kind: 'forest' },
+    { x: 954, y: 0,   w: 46,   h: 620, kind: 'forest' },
+    /* сруб у выхода из подвала — проём на север */
+    { x: 46,  y: 468, w: 56,  h: 14, kind: 'stone' },
+    { x: 170, y: 468, w: 14,  h: 106, kind: 'stone' },
+    /* изба №1 — север, вход с юга */
+    { x: 210, y: 70,  w: 196, h: 12, kind: 'wood' },
+    { x: 210, y: 200, w: 70,  h: 12, kind: 'wood' },
+    { x: 350, y: 200, w: 56,  h: 12, kind: 'wood' },
+    { x: 198, y: 70,  w: 12,  h: 142, kind: 'wood' },
+    { x: 394, y: 70,  w: 12,  h: 142, kind: 'wood' },
+    /* изба №2 — юг, вход с севера */
+    { x: 200, y: 400, w: 70,  h: 12, kind: 'wood' },
+    { x: 340, y: 400, w: 52,  h: 12, kind: 'wood' },
+    { x: 200, y: 532, w: 192, h: 12, kind: 'wood' },
+    { x: 188, y: 400, w: 12,  h: 144, kind: 'wood' },
+    { x: 384, y: 400, w: 12,  h: 144, kind: 'wood' },
+    /* сарай-оружейка — север, центр */
+    { x: 470, y: 190, w: 140, h: 12, kind: 'shed' },
+    { x: 470, y: 300, w: 30,  h: 12, kind: 'shed' },
+    { x: 560, y: 300, w: 50,  h: 12, kind: 'shed' },
+    { x: 458, y: 190, w: 12,  h: 122, kind: 'shed' },
+    { x: 614, y: 190, w: 12,  h: 122, kind: 'shed' },
+    /* заборы */
+    { x: 430, y: 82,  w: 12,  h: 120, kind: 'fence' },
+    { x: 600, y: 412, w: 170, h: 12, kind: 'fence' },
+    { x: 764, y: 140, w: 12,  h: 172, kind: 'fence' },
+    { x: 852, y: 312, w: 102, h: 12, kind: 'fence' },
+    /* грузовик и колодец */
+    { x: 690, y: 240, w: 108, h: 56, kind: 'truck' },
+    { x: 498, y: 412, w: 44,  h: 44, kind: 'well' },
+    /* деревья по полю */
+    { x: 452, y: 486, w: 26, h: 26, kind: 'tree' },
+    { x: 620, y: 96,  w: 26, h: 26, kind: 'tree' },
+    { x: 880, y: 236, w: 26, h: 26, kind: 'tree' },
+    { x: 300, y: 330, w: 26, h: 26, kind: 'tree' }
+  ],
+  floors: [
+    { x: 210, y: 82,  w: 184, h: 118, kind: 'plank' },
+    { x: 200, y: 412, w: 184, h: 120, kind: 'plank' },
+    { x: 470, y: 202, w: 144, h: 98,  kind: 'dirt' },
+    { x: 636, y: 84,  w: 70,  h: 216, kind: 'dirt' }
+  ],
+  props: [
+    { x: 250, y: 356, kind: 'fire', r: 112 },
+    { x: 666, y: 322, kind: 'fire', r: 128 },
+    { x: 908, y: 132, kind: 'fire', r: 120 },
+    { x: 210, y: 236, w: 54, h: 26, kind: 'hay' },
+    { x: 690, y: 480, w: 62, h: 30, kind: 'hay' },
+    { x: 330, y: 250, w: 40, h: 24, kind: 'crate' },
+    { x: 600, y: 520, w: 38, h: 30, kind: 'crate' },
+    { x: 470, y: 458, w: 90, h: 10, kind: 'log' },
+    { x: 300, y: 120, w: 60, h: 40, kind: 'stain' },
+    { x: 760, y: 366, w: 80, h: 44, kind: 'stain' }
+  ],
+  spawns: [
+    { kind: 'grunt',   x: 300, y: 140, patrol: [{ x: 250, y: 150 }, { x: 360, y: 150 }, { x: 360, y: 230 }, { x: 250, y: 230 }] },
+    { kind: 'grunt',   x: 540, y: 350, patrol: [{ x: 470, y: 350 }, { x: 620, y: 350 }, { x: 620, y: 240 }] },
+    { kind: 'scout',   x: 660, y: 200, patrol: [{ x: 660, y: 200 }, { x: 740, y: 200 }, { x: 740, y: 120 }] },
+    { kind: 'grunt',   x: 830, y: 400, patrol: [{ x: 800, y: 400 }, { x: 920, y: 400 }, { x: 920, y: 340 }] },
+    { kind: 'marks',   x: 900, y: 200, patrol: [{ x: 900, y: 200 }, { x: 900, y: 290 }] },
+    { kind: 'scout',   x: 380, y: 470, patrol: [{ x: 380, y: 470 }, { x: 430, y: 520 }, { x: 330, y: 520 }] },
+    { kind: 'grunt',   x: 250, y: 300, patrol: [{ x: 250, y: 300 }, { x: 420, y: 300 }, { x: 420, y: 380 }] },
+    { kind: 'grunt',   x: 700, y: 150, patrol: [{ x: 700, y: 150 }, { x: 700, y: 230 }] }
+  ]
+};
+
+const LEVELS = { cellar: LEVEL, village: VILLAGE };
+VILLAGE.bake = bakeVillage;
+LEVEL.bake = bakeBunker;
+const BUNKER_LIGHTS = [
+  { x: 520, y: 120, r: 96, p: 0 },
+  { x: 860, y: 140, r: 84, p: 1.4 },
+  { x: 120, y: 460, r: 76, p: 2.2 },
+  { x: 520, y: 470, r: 88, p: 3.1 },
+  { x: 850, y: 470, r: 70, p: 4.4 }
+];
+
+// ---------- audio ----------
+const AU = {
+  ac: null, master: null, on: false, drone: null, droneGain: null,
+  init() {
+    if (this.ac) return;
+    try {
+      this.ac = new (window.AudioContext || window.webkitAudioContext)();
+      this.master = this.ac.createGain();
+      this.master.gain.value = 0.55;
+      this.master.connect(this.ac.destination);
+      this.on = true;
+      this.startDrone();
+    } catch (e) { this.on = false; }
+  },
+  startDrone() {
+    if (!this.ac) return;
+    const g = this.ac.createGain(); g.gain.value = 0.0; g.connect(this.master);
+    const filt = this.ac.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 180; filt.connect(g);
+    [43, 44.6, 65].forEach(f => {
+      const o = this.ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+      const og = this.ac.createGain(); og.gain.value = 0.22; o.connect(og); og.connect(filt); o.start();
+    });
+    g.gain.linearRampToValueAtTime(0.07, this.ac.currentTime + 4);
+    this.drone = filt; this.droneGain = g;
+  },
+  setTension(v) {
+    if (!this.ac || !this.droneGain) return;
+    this.droneGain.gain.setTargetAtTime(0.06 + v * 0.16, this.ac.currentTime, 0.5);
+    this.drone.frequency.setTargetAtTime(180 + v * 500, this.ac.currentTime, 0.6);
+  },
+  beep(freq, dur, vol = 0.2, type = 'square') {
+    if (!this.ac) return;
+    const o = this.ac.createOscillator(), g = this.ac.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.value = vol;
+    g.gain.exponentialRampToValueAtTime(0.0001, this.ac.currentTime + dur);
+    o.connect(g); g.connect(this.master); o.start(); o.stop(this.ac.currentTime + dur);
+  },
+  noise(dur, vol = 0.2, freq = 900) {
+    if (!this.ac) return;
+    const len = Math.floor(this.ac.sampleRate * dur);
+    const buf = this.ac.createBuffer(1, len, this.ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const s = this.ac.createBufferSource(); s.buffer = buf;
+    const f = this.ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2;
+    const g = this.ac.createGain(); g.gain.value = vol;
+    g.gain.exponentialRampToValueAtTime(0.0001, this.ac.currentTime + dur);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start();
+  },
+  step() { this.noise(0.07, 0.05, 420); },
+  pickup() { this.beep(660, .1, .12, 'sine'); setTimeout(() => this.beep(990, .12, .1, 'sine'), 70); },
+  hurt() { this.noise(.3, .35, 240); this.beep(90, .25, .18, 'sawtooth'); },
+  alert() { this.beep(880, .12, .14); setTimeout(() => this.beep(660, .16, .14), 130); },
+  shot(kind) {
+    if (kind === 'deagle') { this.noise(.24, .42, 180); this.beep(120, .14, .16, 'square'); }
+    else { this.noise(.09, .22, 820); this.beep(210, .05, .09, 'square'); }
+  },
+  click() { this.beep(340, .04, .06, 'square'); },
+  bolt() { this.noise(.13, .14, 1600); },
+  shell() { this.noise(.24, .28, 260); this.beep(110, .18, .12, 'sawtooth'); }
+};
+
+// ---------- state ----------
+const state = {
+  mode: 'menu', time: 0, playtime: 0, shake: 0,
+  deathReason: '', flashes: [], subs: []
+};
+const player = {
+  x: 200, y: 220, r: 11, ang: 0, vx: 0, vy: 0,
+  hp: 100, stamina: 100, battery: 100, flashlight: true,
+  crouch: false, running: false, hidden: null, breath: 100, breathing: false,
+  inv: { fuse: 0, part: 0, battery: 0, card: 0 },
+  noise: 0, stepTimer: 0, hurtTimer: 0, seenBy: [],
+  weapon: null, guns: {}, fireCd: 0, reloading: 0, recoil: 0, kickT: 0, gotGun: {}
+};
+let enemies = [];
+let items = [];
+let doors = [];
+let particles = [];
+let bullets = [];
+let lights = [];
+let mouse = { x: W / 2, y: H / 2 };
+const cam = { x: 0, y: 0 };
+let level = LEVELS.cellar;
+let bakeCanvas = null;
+let lightCanvas = null, lctx = null;
+
+// ---------- intro ----------
+const INTRO_1 = [
+  { t: 'КОЛЬСКИЙ ПОЛУОСТРОВ\n14 МАРТА 2033\n\nВертолёт шёл низко, вдоль сопок.\nПотом небо стало белым — и его не стало.', d: 0 },
+  { t: 'Тридцать лет назад здесь строили то,\nчто не должно было проснуться.\n\n<span class="red">ПРОЕКТ «ВИХРЬ»</span> · 1987 год.\nАвтономные боевые платформы.\nЗаконсервированы. Ждут сигнала.', d: 0 },
+  { t: 'Сигнал пришёл три недели назад,\nкогда началась Третья мировая.\n\nТы выжил при падении.\nТы в подвале. И ты здесь не один.', d: 0 },
+  { t: '<span class="dim">[WASD] движение   [МЫШЬ] фонарь   [SHIFT] бег\n[E] действие/укрытие   [F] свет   [ПРОБЕЛ] задержать дыхание</span>\n\n<span class="red">Они видят свет. Они слышат бег.\nНе беги.</span>', d: 0 }
+];
+const INTRO_2 = [
+  { t: 'ТЫ ВЫБРАЛСЯ\n\nЛюк подвала остался позади — ржавая крышка\nи запах сырой земли.\nВ лицо бьёт мокрый снег и хвоя.', d: 0 },
+  { t: 'Деревня в лесу. Тишина такая, что слышно,\nкак капает с крыш и трещит костёр у избы.\n\n<span class="red">Это не своя земля.</span>\nПо улице ходят чужие посты, и они не спят.', d: 0 },
+  { t: 'На крыльце бросили <b>DESERT EAGLE</b> и патроны.\nВ сарае за околицей — <b>M16A1</b>.\n\n<span class="dim">[ЛКМ] огонь   [R] перезарядка   [1]/[2] оружие\n[SHIFT] бег   [E] взять   [ESC] пауза</span>\n\n<span class="red">Дойти до зелёной дымовой шашки — это эвакуация.</span>', d: 0 }
+];
+let introSet = INTRO_1;
+
+const intro = { i: -1, typing: null };
+
+function startIntro(chap) {
+  AU.init();
+  state.chapter = chap === 2 ? 2 : 1;
+  introSet = state.chapter === 2 ? INTRO_2 : INTRO_1;
+  state.mode = 'intro';
+  els.hud.classList.remove('on');
+  intro.i = -1;
+  showScreen('intro');
+  nextIntro();
+}
+function nextIntro() {
+  intro.i++;
+  if (intro.i >= introSet.length) { newGame(); return; }
+  const el = els.introLine;
+  const txt = introSet[intro.i].t;
+  el.innerHTML = '';
+  els.introNext.classList.remove('on');
+  let n = 0;
+  clearInterval(intro.typing);
+  intro.typing = setInterval(() => {
+    n += 2;
+    // не режем html-теги: собираем по символам исходной строки, но показываем целыми тегами
+    const shown = typeSlice(txt, n);
+    el.innerHTML = shown;
+    if (n >= txt.length) {
+      clearInterval(intro.typing);
+      els.introNext.classList.add('on');
+    }
+  }, 18);
+}
+// печать с сохранением целостности тегов
+function typeSlice(str, n) {
+  let out = '', count = 0, i = 0, open = [];
+  while (i < str.length && count < n) {
+    if (str[i] === '<') {
+      const close = str.indexOf('>', i);
+      if (close === -1) break;
+      const tag = str.slice(i, close + 1);
+      out += tag;
+      if (tag.startsWith('</')) open.pop(); else open.push(tag);
+      i = close + 1;
+      continue;
+    }
+    out += str[i]; count++; i++;
+  }
+  return out + open.map(() => '</span>').join('');
+}
+
+// ---------- screens ----------
+function showScreen(id) {
+  ['menu', 'pause', 'how', 'over', 'intro'].forEach(k => els[k].classList.toggle('show', k === id));
+  els.hud.classList.toggle('on', state.mode === 'play' || state.mode === 'paused');
+}
+function sub(text, dur = 3.2) {
+  const s = document.createElement('span');
+  s.textContent = text;
+  els.subs.appendChild(s);
+  requestAnimationFrame(() => s.classList.add('on'));
+  setTimeout(() => { s.classList.remove('on'); setTimeout(() => s.remove(), 500); }, dur * 1000);
+}
+const seenSubs = new Set();
+function subOnce(key, text, dur) {
+  if (seenSubs.has(key)) return;
+  seenSubs.add(key);
+  sub(text, dur);
+}
+
+// ---------- world setup ----------
+function resetWorld() {
+  player.x = level.spawn.x; player.y = level.spawn.y;
+  player.hp = 100; player.stamina = 100; player.battery = 100;
+  player.flashlight = true; player.crouch = false; player.hidden = null;
+  player.breath = 100; player.breathing = false; player.hurtTimer = 0;
+  player.inv = { fuse: 0, part: 0, battery: 0, card: 0 };
+  player.noise = 0; player.stepTimer = 0;
+  player.weapon = null; player.guns = {}; player.reloading = 0;
+  player.fireCd = 0; player.recoil = 0; player.gotGun = {};
+  bullets = [];
+  doors = (level.doors || []).map(d => Object.assign({}, d));
+  buildNav();
+  items = (level.items || []).map((it, i) => {
+    const sp = snapFree(it.x, it.y);
+    return Object.assign({}, it, { x: sp.x, y: sp.y, id: i, taken: false, bob: Math.random() * 6 });
+  });
+  particles = [];
+  state.playtime = 0; state.shake = 0; state.flashes = [];
+  state.chapterTime = 0;
+  state.kills = 0;
+  state.sawEvac = false;
+  state.holding = false; state.holdT = 0; state.waveT = 0;
+  enemies = [];
+  const list = level.spawns || [
+    { kind: 'scout',  x: 600, y: 200, patrol: [{ x: 470, y: 110 }, { x: 470, y: 230 }, { x: 610, y: 230 }, { x: 610, y: 90 }] },
+    { kind: 'hunter', x: 150, y: 470, patrol: [{ x: 120, y: 470 }, { x: 240, y: 470 }, { x: 240, y: 420 }, { x: 120, y: 420 }] },
+    { kind: 'drone',  x: 600, y: 460, patrol: [{ x: 430, y: 460 }, { x: 610, y: 470 }, { x: 610, y: 530 }] },
+    { kind: 'sentry', x: 830, y: 92,  patrol: [{ x: 800, y: 90 }, { x: 920, y: 90 }, { x: 920, y: 230 }, { x: 790, y: 232 }] }
+  ];
+  for (const sp2 of list) spawnEnemy(Object.assign({}, sp2));
+  if (level.id === 'village') {
+    lights = (level.props || []).filter(pr => pr.kind === 'fire')
+      .map((pr, i) => ({ x: pr.x, y: pr.y, r: pr.r || 110, p: i * 1.7 }));
+  } else {
+    lights = BUNKER_LIGHTS.map(l => Object.assign({}, l));
+  }
+  bakeLevel();
+  updateTask();
+  updateHUD();
+}
+
+function spawnEnemy(o) {
+  const sp = snapFree(o.x, o.y);
+  o.x = sp.x; o.y = sp.y;
+  if (o.patrol) o.patrol = o.patrol.map(w => snapFree(w.x, w.y));
+  const tpl = FOES[o.kind] || {};
+  const e = Object.assign({
+    r: 15, speed: 46, state: 'patrol', alert: 0, wait: 0,
+    vision: 250, hear: 210, wp: 0, look: 0, face: 0, phase: Math.random() * 6,
+    lastKnown: null, searchT: 0, repath: 0, path: null, stuck: 0
+  }, tpl, o);
+  e.maxHp = e.hp;
+  e.dead = false;
+  e.shootCd = rand(0.4, 1.2);
+  e.burstLeft = 0;
+  enemies.push(e);
+  return e;
+}
+
+// ---------- navigation (A*) ----------
+const NAV = { step: 20, w: 0, h: 0, grid: null };
+function buildNav() {
+  NAV.w = Math.ceil(W / NAV.step); NAV.h = Math.ceil(H / NAV.step);
+  NAV.grid = new Uint8Array(NAV.w * NAV.h);
+  const inflate = 16;
+  for (let gy = 0; gy < NAV.h; gy++) {
+    for (let gx = 0; gx < NAV.w; gx++) {
+      const cx = gx * NAV.step + NAV.step / 2, cy = gy * NAV.step + NAV.step / 2;
+      let blocked = 0;
+      for (const w of level.walls) {
+        if (cx > w.x - inflate && cx < w.x + w.w + inflate && cy > w.y - inflate && cy < w.y + w.h + inflate) { blocked = 1; break; }
+      }
+      if (!blocked) for (const d of doors) {
+        if (d.closed && cx > d.x - inflate && cx < d.x + d.w + inflate && cy > d.y - inflate && cy < d.y + d.h + inflate) { blocked = 1; break; }
+      }
+      NAV.grid[gy * NAV.w + gx] = blocked;
+    }
+  }
+}
+function snapFree(x, y) {
+  if (!NAV.grid) buildNav();
+  const cell = navIdx(x, y);
+  if (!NAV.grid[cell]) return { x, y };
+  for (let ring = 1; ring <= 12; ring++) {
+    for (let dy = -ring; dy <= ring; dy++) for (let dx = -ring; dx <= ring; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+      const gx = clamp(Math.floor(x / NAV.step) + dx, 0, NAV.w - 1);
+      const gy = clamp(Math.floor(y / NAV.step) + dy, 0, NAV.h - 1);
+      if (!NAV.grid[gy * NAV.w + gx]) {
+        return { x: gx * NAV.step + NAV.step / 2, y: gy * NAV.step + NAV.step / 2 };
+      }
+    }
+  }
+  return { x, y };
+}
+function navIdx(x, y) {
+  const gx = clamp(Math.floor(x / NAV.step), 0, NAV.w - 1);
+  const gy = clamp(Math.floor(y / NAV.step), 0, NAV.h - 1);
+  return gy * NAV.w + gx;
+}
+function findPath(sx, sy, tx, ty) {
+  if (!NAV.grid) buildNav();
+  const s = navIdx(sx, sy), t = navIdx(tx, ty);
+  if (NAV.grid[s] && NAV.grid[t]) return null;
+  if (s === t) return [{ x: tx, y: ty }];
+  const open = [s], came = new Map(), g = new Map([[s, 0]]), f = new Map([[s, 0]]);
+  const seen = new Set();
+  let guard = 0;
+  while (open.length && guard++ < 9000) {
+    let bi = 0;
+    for (let i = 1; i < open.length; i++) if ((f.get(open[i]) || 1e9) < (f.get(open[bi]) || 1e9)) bi = i;
+    const cur = open.splice(bi, 1)[0];
+    if (cur === t) {
+      const path = []; let c = cur;
+      while (c !== undefined) { path.push({ x: (c % NAV.w) * NAV.step + NAV.step / 2, y: Math.floor(c / NAV.w) * NAV.step + NAV.step / 2 }); c = came.get(c); }
+      path.reverse();
+      path[path.length - 1] = { x: tx, y: ty };
+      return path;
+    }
+    seen.add(cur);
+    const cx = cur % NAV.w, cy = (cur / NAV.w) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const nx = cx + dx, ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= NAV.w || ny >= NAV.h) continue;
+      const ni = ny * NAV.w + nx;
+      if (NAV.grid[ni] || seen.has(ni)) continue;
+      if (dx && dy && (NAV.grid[cy * NAV.w + nx] || NAV.grid[ny * NAV.w + cx])) continue;
+      const ng = (g.get(cur) || 0) + (dx && dy ? 1.42 : 1);
+      if (ng < (g.get(ni) ?? 1e9)) {
+        came.set(ni, cur); g.set(ni, ng);
+        f.set(ni, ng + Math.hypot(nx - (t % NAV.w), ny - ((t / NAV.w) | 0)));
+        if (!open.includes(ni)) open.push(ni);
+      }
+    }
+  }
+  return null;
+}
+
+// ---------- movement ----------
+function solidAt(x, y, r) {
+  for (const w of level.walls) if (circleRect(x, y, r, w)) return w;
+  for (const d of doors) if (d.closed && circleRect(x, y, r, d)) return d;
+  return null;
+}
+function moveEnt(e, dx, dy) {
+  if (!solidAt(e.x + dx, e.y, e.r)) e.x += dx;
+  else if (!solidAt(e.x + dx, e.y - Math.sign(dy || 1) * 3, e.r)) { e.x += dx; e.y -= Math.sign(dy || 1) * 2; }
+  if (!solidAt(e.x, e.y + dy, e.r)) e.y += dy;
+  else if (!solidAt(e.x - Math.sign(dx || 1) * 3, e.y + dy, e.r)) { e.y += dy; e.x -= Math.sign(dx || 1) * 2; }
+}
+
+// ---------- input ----------
+const keys = {};
+addEventListener('keydown', e => {
+  if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'Tab'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (e.code === 'KeyE' && state.mode === 'play') interact();
+  if (e.code === 'KeyR' && state.mode === 'play') { e.preventDefault(); startReload(); }
+  if (e.code === 'KeyQ' && state.mode === 'play') switchGun(1);
+  if (e.code === 'Digit1' && state.mode === 'play') { if (player.guns.deagle && player.guns.deagle.owned) { player.weapon = 'deagle'; player.reloading = 0; AU.click(); updateHUD(); } }
+  if (e.code === 'Digit2' && state.mode === 'play') { if (player.guns.m16 && player.guns.m16.owned) { player.weapon = 'm16'; player.reloading = 0; AU.click(); updateHUD(); } }
+  if (e.code === 'KeyF' && state.mode === 'play') toggleFlash();
+  if (e.code === 'Escape' && (state.mode === 'play' || state.mode === 'paused')) togglePause();
+  if (state.mode === 'intro' && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) {
+    if (intro.typing && els.introNext.classList.contains('on')) nextIntro();
+    else if (intro.typing) { clearInterval(intro.typing); els.introLine.innerHTML = introSet[intro.i].t; els.introNext.classList.add('on'); }
+  }
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+cv.addEventListener('mousemove', e => {
+  const r = cv.getBoundingClientRect();
+  mouse.x = (e.clientX - r.left) / r.width * W;
+  mouse.y = (e.clientY - r.top) / r.height * H;
+});
+cv.addEventListener('mousedown', e => {
+  if (state.mode !== 'play') return;
+  if (e.button === 0) mouse.down = true;
+  if (e.button === 2) startReload();
+  e.preventDefault();
+});
+addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
+addEventListener('blur', () => { mouse.down = false; });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('wheel', e => {
+  if (state.mode !== 'play') return;
+  switchGun(e.deltaY > 0 ? 1 : -1);
+}, { passive: true });
+
+// ---------- player ----------
+function toggleFlash() {
+  if (player.battery <= 0) { AU.beep(140, .1, .1); return; }
+  player.flashlight = !player.flashlight;
+  AU.beep(player.flashlight ? 1200 : 700, .05, .08, 'square');
+}
+function togglePause() {
+  if (state.mode === 'play') { state.mode = 'paused'; showScreen('pause'); }
+  else if (state.mode === 'paused') { state.mode = 'play'; showScreen(null); }
+}
+function updatePlayer(dt) {
+  const p = player;
+  p.fireCd = Math.max(0, p.fireCd - dt);
+  if (p.reloading > 0) {
+    p.reloading -= dt;
+    if (p.reloading <= 0) { p.reloading = 0; finishReload(); }
+  }
+  p.recoil = Math.max(0, p.recoil - dt * 3.4);
+  const g0 = gun();
+  if (g0 && !p.hidden) {
+    if (mouse.down && (g0.auto || !p.firedOnce)) { fireWeapon(); p.firedOnce = true; }
+    if (!mouse.down) p.firedOnce = false;
+  }
+  p.ang = Math.atan2(mouse.y + cam.y - p.y, mouse.x + cam.x - p.x);
+  p.hurtTimer = Math.max(0, p.hurtTimer - dt);
+  p.breathing = keys['Space'] && p.stamina > 2;
+
+  if (p.eCooldown > 0) p.eCooldown -= dt;
+  if (p.hidden) {
+    p.stamina = clamp(p.stamina + dt * 22, 0, 100);
+    p.breath = clamp(p.breath + dt * (p.breathing ? -38 : 26), 0, 100);
+    return;
+  }
+
+  const wantCrouch = keys['ControlLeft'] || keys['KeyC'];
+  const sprint = (keys['ShiftLeft'] || keys['ShiftRight']) && p.stamina > 1 && !wantCrouch;
+  p.crouch = wantCrouch;
+  p.running = sprint;
+  let sp = p.crouch ? 52 : sprint ? 168 : 104;
+
+  let mx = 0, my = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+  const len = Math.hypot(mx, my);
+  if (len > 0) {
+    mx /= len; my /= len;
+    moveEnt(p, mx * sp * dt, my * sp * dt);
+    p.noise = sprint ? 1 : p.crouch ? 0.06 : 0.42;
+    p.stepTimer -= dt * (sprint ? 1.9 : p.crouch ? 0.55 : 1);
+    if (p.stepTimer <= 0) { p.stepTimer = 0.42; AU.step(); }
+  } else {
+    p.noise = 0.03;
+    p.stepTimer = 0;
+  }
+
+  if (sprint) p.stamina = clamp(p.stamina - dt * 26, 0, 100);
+  else p.stamina = clamp(p.stamina + dt * (len > 0 ? 10 : 19), 0, 100);
+
+  p.breath = clamp(p.breath + dt * (p.breathing ? -34 : 22), 0, 100);
+  if (p.flashlight) {
+    p.battery = clamp(p.battery - dt * 1.35, 0, 100);
+    if (p.battery <= 0) { p.flashlight = false; sub('Фонарь погас. Найди батарею.'); AU.beep(120, .3, .12); }
+  }
+  // сбитое дыхание: ты шумно дышишь и выдаёшь себя
+  if (p.breath <= 0) {
+    p.noise = Math.max(p.noise, 0.9);
+    if (!p.gasp) { p.gasp = true; sub('Ты задыхаешься. Дыхание слишком громкое.'); AU.noise(.5, .22, 320); }
+  } else p.gasp = false;
+}
+
+function interact() {
+  const p = player;
+  if (p.hidden) { exitHide(); return; }
+  // укрытия
+  for (const h of level.hides) {
+    const c = { x: h.x + h.w / 2, y: h.y + h.h / 2 };
+    if (dist(p, c) < 44) {
+      if (enemies.some(e => e.state === 'hunt' && dist(e, p) < 150)) { sub('Слишком поздно — он смотрит на тебя.'); AU.beep(150, .2, .14); return; }
+      p.hidden = h; p.x = c.x; p.y = c.y;
+      sub('Ты спрятался. [E] — выйти');
+      AU.noise(.2, .08, 300);
+      return;
+    }
+  }
+  // двери
+  for (const d of doors) {
+    const c = { x: d.x + d.w / 2, y: d.y + d.h / 2 };
+    if (dist(p, c) < 46) {
+      if (d.closed) { d.closed = false; AU.noise(.35, .22, 220); sub('Гермодверь открыта. Она скрипит.'); buildNav(); }
+      else { d.closed = true; AU.noise(.4, .25, 180); sub('Дверь захлопнута.'); buildNav(); }
+      return;
+    }
+  }
+  // предметы — автосбор рядом, но подсказка тут
+  for (const it of items) {
+    if (!it.taken && dist(p, it) < 30) { takeItem(it); return; }
+  }
+  sub('Здесь нечего взять.');
+}
+function exitHide() {
+  player.hidden = null; player.eCooldown = 0.4;
+  sub('');
+}
+
+function takeItem(it) {
+  it.taken = true;
+  if (it.type === 'battery') { player.battery = clamp(player.battery + 55, 0, 100); sub('Батарея: фонарь заряжен.'); }
+  else if (it.type === 'fuse') { player.inv.fuse++; sub(`Предохранитель ${player.inv.fuse}/3`); }
+  else if (it.type === 'part') { player.inv.part++; sub('Деталь для вентиляции.'); }
+  else if (it.type === 'card') { player.inv.card++; sub('Карта доступа.'); }
+  else if (it.type === 'deagle' || it.type === 'm16') {
+    giveGun(it.type);
+    sub(it.type === 'deagle' ? 'DESERT EAGLE. Тяжёлый, громкий, бьёт наверняка.' : 'M16A1. Очередь на 30 патронов — то, что нужно в деревне.', 3.4);
+  }
+  else if (it.type === 'ammo') {
+    const a = ammoOf(it.gun);
+    if (!a.owned) { a.owned = true; }
+    a.reserve += it.n || 30;
+    sub('Патроны ' + GUNS[it.gun].cal + ' +' + (it.n || 30), 1.8);
+  }
+  else if (it.type === 'medkit') {
+    player.hp = clamp(player.hp + 45, 0, 100);
+    sub('Аптечка. Раны затянуты.', 1.8);
+  }
+  AU.pickup();
+  state.flashes.push({ x: it.x, y: it.y, t: 0.6 });
+  updateTask();
+  updateHUD();
+}
+
+function hurtPlayer(dmg, reason) {
+  if (player.hidden) return;
+  player.hp = clamp(player.hp - dmg, 0, 100);
+  player.hurtTimer = 0.5;
+  state.shake = Math.max(state.shake, 8);
+  AU.hurt();
+  if (player.hp <= 0) die(reason || 'Робот достал тебя.');
+}
+function die(reason) {
+  if (state.mode !== 'play') return;
+  state.mode = 'lose';
+  state.deathReason = reason;
+  AU.setTension(0);
+  AU.noise(1.2, .4, 180);
+  els.overKicker.textContent = 'КОНЕЦ';
+  els.overTitle.textContent = 'ТЫ НЕ ДОЖДАЛСЯ РАССВЕТА';
+  els.overBody.textContent = reason;
+  els.overStats.innerHTML = statsHTML();
+  showScreen('over');
+}
+function win() {
+  if (state.mode !== 'play') return;
+  state.mode = 'win';
+  mouse.down = false;
+  AU.setTension(0);
+  AU.beep(440, .5, .16, 'sine'); setTimeout(() => AU.beep(660, .6, .14, 'sine'), 260); setTimeout(() => AU.beep(880, .9, .12, 'sine'), 520);
+  if (els.hud) els.hud.classList.remove('on');
+  const next = $('btnNext');
+  if (next) next.classList.add('hidden');
+  if (level.id === 'village') {
+    els.overKicker.textContent = 'ЭВАКУАЦИЯ · 06:41';
+    els.overTitle.textContent = 'БОРТ ЗАБРАЛ ТЕБЯ';
+    els.overBody.textContent = 'Зелёная шашка догорела до половины, когда из-за деревьев вынырнула пара Ми-8 без опознавательных знаков. ' +
+      'Пилот не спрашивал, кто ты. Он спросил только, сколько вас. Ты сказал: один. ' +
+      'Позади осталась деревня, где каждое окно смотрело тебе в спину.';
+    els.overStats.innerHTML = statsHTML();
+    els.btnAgain.textContent = 'ПРОЙТИ ДЕРЕВНЮ ЗАНОВО';
+    showScreen('over');
+    return;
+  }
+  els.overKicker.textContent = 'ГЛАВА 1 · ПОБЕГ';
+  els.overTitle.textContent = 'ТЫ ВЫБРАЛСЯ';
+  els.overBody.textContent = 'Вентиляционный ствол вывел тебя на склон. Над Кольским — низкое серое небо и мокрый снег. ' +
+    'За твоей спиной, в темноте подвалов, кто-то снова запускает отсчёт. Впереди — деревня и зелёная шашка на её краю.';
+  els.overStats.innerHTML = statsHTML();
+  if (next) next.classList.remove('hidden');
+  els.btnAgain.textContent = 'ПРОЙТИ ПОДВАЛ ЗАНОВО';
+  showScreen('over');
+}
+function statsHTML() {
+  const t = Math.floor(state.playtime);
+  const mm = String((t / 60) | 0).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  if (level.id === 'village') {
+    return `<div>ВРЕМЯ<b>${mm}</b></div>
+    <div>УБИТО<b>${state.kills || 0}</b></div>
+    <div>ПАТРОНЫ<b>${ammoOf('deagle').reserve + ammoOf('m16').reserve}</b></div>
+    <div>ЗДОРОВЬЕ<b>${Math.round(player.hp)}</b></div>`;
+  }
+  return `<div>ВРЕМЯ<b>${mm}</b></div>
+  <div>ПРЕДОХРАНИТЕЛИ<b>${player.inv.fuse}/3</b></div>
+  <div>ДЕТАЛИ<b>${player.inv.part}</b></div>
+  <div>ЗДОРОВЬЕ<b>${Math.round(player.hp)}</b></div>`;
+}
+
+// ---------- бой ----------
+const FOES = {
+  scout:  { hp: 46, speed: 76, r: 14, vision: 290, hear: 250, dmg: 11, cd: 0.9, ranged: false },
+  grunt:  { hp: 64, speed: 52, r: 14, vision: 320, hear: 260, dmg: 5,  cd: 1.75, ranged: true, burst: 3, spread: 0.19, bspeed: 720 },
+  marks:  { hp: 74, speed: 40, r: 14, vision: 430, hear: 250, dmg: 12, cd: 2.9,  ranged: true, burst: 1, spread: 0.07, bspeed: 1050 },
+  hunter: { hp: 95, speed: 48, r: 15, vision: 280, hear: 230, dmg: 16, cd: 0.9,  ranged: false },
+  drone:  { hp: 44, speed: 62, r: 12, vision: 300, hear: 210, dmg: 12, cd: 0.9,  ranged: false },
+  sentry: { hp: 78, speed: 42, r: 15, vision: 330, hear: 210, dmg: 14, cd: 0.9,  ranged: false }
+};
+
+function gun() { return player.weapon ? GUNS[player.weapon] : null; }
+function ammoOf(id) {
+  if (!player.guns[id]) player.guns[id] = { mag: 0, reserve: 0, owned: false };
+  return player.guns[id];
+}
+function giveGun(id) {
+  const g = GUNS[id], a = ammoOf(id);
+  if (!a.owned) { a.owned = true; a.mag = g.mag; a.reserve = Math.floor(g.reserve * 0.4); }
+  else { a.reserve += Math.floor(g.reserve * 0.4); }
+  player.weapon = id;
+  player.reloading = 0;
+  player.gotGun[id] = true;
+  AU.pickup();
+  sub('В руках: ' + g.name + '. [ЛКМ] огонь, [R] перезарядка, [1]/[2] смена.');
+  updateTask();
+  updateHUD();
+}
+function switchGun(dir) {
+  const owned = GUN_ORDER.filter(k => player.guns[k] && player.guns[k].owned);
+  if (!owned.length) return;
+  if (!dir) { player.weapon = owned[0]; return; }
+  const i = owned.indexOf(player.weapon);
+  const n = owned[(i + dir + owned.length) % owned.length];
+  if (n === player.weapon) return;
+  player.weapon = n; player.reloading = 0; player.fireCd = Math.max(player.fireCd, 0.18);
+  AU.click();
+  updateHUD();
+}
+function startReload() {
+  const g = gun(); if (!g) return;
+  const a = ammoOf(player.weapon);
+  if (player.reloading > 0 || a.mag >= g.mag || a.reserve <= 0) return;
+  player.reloading = g.reload;
+  AU.bolt();
+}
+function finishReload() {
+  const g = gun(); if (!g) return;
+  const a = ammoOf(player.weapon);
+  const need = g.mag - a.mag;
+  const take = Math.min(need, a.reserve);
+  a.mag += take; a.reserve -= take;
+  AU.click();
+  updateHUD();
+}
+function fireWeapon() {
+  const g = gun(); if (!g) return;
+  if (player.reloading > 0 || player.fireCd > 0) return;
+  const a = ammoOf(player.weapon);
+  if (a.mag <= 0) {
+    player.fireCd = 0.28;
+    AU.beep(180, .05, .08, 'square');
+    if (a.reserve > 0) startReload();
+    else subOnce('dry', 'Пусто. Патроны ищи в деревне.');
+    return;
+  }
+  a.mag--;
+  player.fireCd = g.cd;
+  player.recoil = Math.min(1, player.recoil + g.kick / 12);
+  state.shake = Math.max(state.shake, g.kick * 0.55);
+  const p = player;
+  for (let i = 0; i < g.pellets; i++) {
+    const ang = p.ang + rand(-g.spread, g.spread);
+    const sx = p.x + Math.cos(p.ang) * 16, sy = p.y + Math.sin(p.ang) * 16;
+    bullets.push({
+      x: sx, y: sy, vx: Math.cos(ang) * 1600, vy: Math.sin(ang) * 1600,
+      life: 1.1, dmg: g.dmg, owner: 'player', col: g.tracer, len: 22
+    });
+  }
+  // вспышка
+  state.flashes.push({ x: p.x + Math.cos(p.ang) * 20, y: p.y + Math.sin(p.ang) * 20, t: 0.18, col: '255,220,150' });
+  AU.shot(g.sound);
+  // выстрелы слышно
+  p.noise = 1;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    if (dist(e, p) < 620) { e.lastKnown = { x: p.x, y: p.y }; if (e.state === 'patrol') { e.state = 'search'; e.searchT = 0; e.searchAng = angTo(e, p); } }
+  }
+  updateHUD();
+}
+function spawnEnemyBullet(e) {
+  const ang = angTo(e, player) + rand(-e.spread, e.spread);
+  bullets.push({
+    x: e.x + Math.cos(ang) * 14, y: e.y + Math.sin(ang) * 14,
+    vx: Math.cos(ang) * e.bspeed, vy: Math.sin(ang) * e.bspeed,
+    life: 1.4, dmg: e.dmg, owner: 'foe', col: 'rgba(255,120,70,.85)', len: 16
+  });
+  AU.noise(0.09, 0.16, 700);
+}
+function hitWallAt(x, y, r) {
+  for (const w of level.walls) if (circleRect(x, y, r, w)) return w;
+  return null;
+}
+function updateBullets(dt) {
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    b.life -= dt;
+    const steps = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy) * dt / 9));
+    let dead = b.life <= 0;
+    for (let s = 0; s < steps && !dead; s++) {
+      b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
+      const w = hitWallAt(b.x, b.y, 2);
+      if (w) {
+        dead = true;
+        sparks(b.x, b.y, w.kind === 'forest' ? '#6e7a4a' : '#d8cbb0');
+      } else if (b.owner === 'player') {
+        for (const e of enemies) {
+          if (e.dead) continue;
+          if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + 3) {
+            damageEnemy(e, b.dmg, Math.atan2(b.vy, b.vx));
+            dead = true; break;
+          }
+        }
+      } else if (!player.hidden) {
+        if (Math.hypot(player.x - b.x, player.y - b.y) < player.r + 2) {
+          hurtPlayer(b.dmg, 'Тебя достали в деревне.');
+          dead = true;
+        }
+      }
+    }
+    if (dead) bullets.splice(i, 1);
+  }
+}
+function sparks(x, y, col) {
+  for (let i = 0; i < 5; i++) {
+    particles.push({
+      x, y, vx: rand(-90, 90), vy: rand(-90, 90),
+      life: rand(.12, .34), max: .34, s: rand(1, 2.4), col: col || '#e8d9b8'
+    });
+  }
+}
+function damageEnemy(e, dmg, ang) {
+  e.hp -= dmg;
+  e.hitT = 0.12;
+  e.lastKnown = { x: player.x, y: player.y };
+  if (e.state !== 'hunt' && !e.dead) { e.state = 'hunt'; AU.alert(); }
+  for (let i = 0; i < 7; i++) {
+    particles.push({
+      x: e.x, y: e.y, vx: Math.cos(ang) * rand(20, 140) + rand(-40, 40),
+      vy: Math.sin(ang) * rand(20, 140) + rand(-40, 40),
+      life: rand(.2, .5), max: .5, s: rand(1.5, 3), col: '#8d2a1e'
+    });
+  }
+  AU.beep(1400, .03, .05, 'square');
+  if (e.hp <= 0) killEnemy(e);
+}
+function killEnemy(e) {
+  e.dead = true;
+  e.hp = 0;
+  state.kills = (state.kills || 0) + 1;
+  AU.shell();
+  for (let i = 0; i < 14; i++) {
+    particles.push({
+      x: e.x, y: e.y, vx: rand(-140, 140), vy: rand(-140, 140),
+      life: rand(.3, .9), max: .9, s: rand(1.5, 4), col: i % 3 ? '#7d2418' : '#3a3a3a'
+    });
+  }
+  if (Math.random() < 0.55) {
+    items.push({ type: 'ammo', x: e.x + rand(-8, 8), y: e.y + rand(-8, 8),
+      gun: player.weapon === 'm16' ? 'm16' : 'deagle', n: player.weapon === 'm16' ? 30 : 7,
+      label: 'Патроны', taken: false, bob: Math.random() * 6, dropped: true, id: 900 + items.length });
+  }
+  updateTask();
+}
+function enemyShoot(e, dt) {
+  if (!e.ranged) return;
+  e.shootCd -= dt;
+  if (e.shootCd > 0) return;
+  const seen = e.state === 'hunt' && !player.hidden &&
+    Math.hypot(e.x - player.x, e.y - player.y) < e.vision * 1.05 &&
+    !losBlocked(e.x, e.y, player.x, player.y);
+  if (!seen) { e.shootCd = .2; return; }
+  e.burstLeft = e.burstLeft > 0 ? e.burstLeft - 1 : e.burst;
+  e.shootCd = e.burstLeft > 0 ? 0.14 : e.cd;
+  spawnEnemyBullet(e);
+}
+
+/* ---------- подкрепление на точке эвакуации ---------- */
+const REINFORCE_POINTS = [
+  { x: 120, y: 120 }, { x: 520, y: 520 }, { x: 760, y: 520 },
+  { x: 300, y: 250 }, { x: 620, y: 180 }, { x: 900, y: 480 }
+];
+function reinforce() {
+  const n = 2 + (Math.random() < 0.4 ? 1 : 0);
+  for (let i = 0; i < n; i++) {
+    const pt = pick(REINFORCE_POINTS);
+    const e = spawnEnemy({
+      kind: Math.random() < 0.72 ? 'grunt' : 'scout',
+      x: pt.x + rand(-18, 18), y: pt.y + rand(-18, 18),
+      patrol: [{ x: pt.x, y: pt.y }]
+    });
+    e.state = 'hunt';
+    e.lastKnown = { x: player.x, y: player.y };
+    e.shootCd = rand(0.5, 1.1);
+  }
+  sub('Подкрепление с окраины. Держись.', 2.6);
+  AU.alert();
+}
+
+// ---------- enemies ----------
+function updateEnemies(dt) {
+  const p = player;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    e.phase += dt;
+    if (e.hitT > 0) e.hitT -= dt;
+    enemyShoot(e, dt);
+    const d = dist(e, p);
+    const seen = !p.hidden && d < e.vision &&
+      Math.abs(angDiff(e.face, angTo(e, p))) < 0.75 &&
+      !losBlocked(e.x, e.y, p.x, p.y);
+    const heard = !p.hidden && d < e.hear * (0.4 + p.noise) && p.noise > 0.15;
+
+    if (seen) {
+      e.seenT = 0;
+      e.lastKnown = { x: p.x, y: p.y };
+      if (e.state !== 'hunt') { e.state = 'hunt'; e.shootCd = Math.max(e.shootCd || 0, 0.45); AU.alert(); state.shake = Math.max(state.shake, 4); }
+      e.alert = clamp(e.alert + dt * 3, 0, 1);
+    } else {
+      e.seenT = (e.seenT || 0) + dt;
+      if (e.state === 'hunt' && e.seenT > 1.5) {
+        e.state = 'search'; e.searchT = 0;
+        e.searchAng = e.lastKnown ? angTo(e, e.lastKnown) : e.face;
+      } else if (heard && e.state === 'patrol') {
+        e.state = 'search'; e.searchT = 0; e.searchAng = angTo(e, p);
+        e.lastKnown = { x: p.x, y: p.y };
+      }
+      e.alert = clamp(e.alert - dt * 0.4, 0, 1);
+    }
+
+    if (e.state === 'hunt' && d < e.r + p.r + 8) {
+      e.contact = (e.contact || 0) - dt;
+      if (e.contact <= 0) { e.contact = 0.85; hurtPlayer(16, 'Робот настиг тебя в подвале.'); }
+    }
+    if (e.state === 'search') {
+      e.searchT += dt;
+      if (e.searchT > 9) { e.state = 'patrol'; e.lastKnown = null; e.searchT = 0; }
+    }
+
+    // целеустремление
+    let tx, ty, sp = e.speed;
+    if (e.state === 'hunt') { tx = p.x; ty = p.y; sp = e.speed * 1.35; }
+    else if (e.state === 'search' && e.lastKnown) {
+      const a = (e.searchAng || 0) + e.searchT * 0.85;
+      const sp2 = snapFree(e.lastKnown.x + Math.cos(a) * 46, e.lastKnown.y + Math.sin(a) * 46);
+      tx = sp2.x; ty = sp2.y; sp = e.speed * 0.9;
+    }
+    else {
+      const w = e.patrol[e.wp];
+      tx = w.x; ty = w.y;
+      if (Math.hypot(tx - e.x, ty - e.y) < 12) { e.wp = (e.wp + 1) % e.patrol.length; e.wait = rand(.6, 1.8); }
+      if (e.wait > 0) { e.wait -= dt; sp = 0; }
+    }
+
+    // прямой путь, если видно; иначе A*
+    let dirX = 0, dirY = 0;
+    if (sp > 0) {
+      const direct = clearPath(e.x, e.y, tx, ty, e.r + 2);
+      if (direct) { dirX = tx - e.x; dirY = ty - e.y; e.path = null; }
+      else {
+        e.repath -= dt;
+        if (!e.path || e.repath <= 0) { e.path = findPath(e.x, e.y, tx, ty); e.repath = 0.9; e.stuck = 0; }
+        if (e.path && e.path.length) {
+          const node = e.path[0];
+          if (Math.hypot(node.x - e.x, node.y - e.y) < 10) e.path.shift();
+          const n2 = e.path[0] || { x: tx, y: ty };
+          dirX = n2.x - e.x; dirY = n2.y - e.y;
+        }
+      }
+      const dl = Math.hypot(dirX, dirY) || 1;
+      dirX /= dl; dirY /= dl;
+      if (e.unstuck > 0) {
+        e.unstuck -= dt;
+        dirX = Math.cos(e.unstuckDir); dirY = Math.sin(e.unstuckDir);
+      }
+      const before = e.x + e.y;
+      moveEnt(e, dirX * sp * dt, dirY * sp * dt);
+      if (Math.abs(e.x + e.y - before) < sp * dt * 0.25) {
+        e.stuck += dt;
+        if (e.stuck > 0.45) {
+          e.path = null; e.repath = 0; e.stuck = 0;
+          e.unstuck = 0.6;
+          e.unstuckDir = (Math.random() < .5 ? 1 : -1) * Math.PI / 2 + e.face;
+        }
+      } else e.stuck = Math.max(0, (e.stuck || 0) - dt * 0.5);
+      e.face = Math.atan2(dirY, dirX);
+    } else {
+      // осмотр на месте
+      e.face = e.look + Math.sin(e.phase * 0.7) * 0.8;
+    }
+    e.look = e.face;
+  }
+  // расстановка, чтобы не слипались
+  for (let i = 0; i < enemies.length; i++) for (let j = i + 1; j < enemies.length; j++) {
+    const a = enemies[i], b = enemies[j], dd = dist(a, b), min = a.r + b.r;
+    if (dd < min && dd > 0.01) {
+      const push = (min - dd) / 2, ax = (b.x - a.x) / dd, ay = (b.y - a.y) / dd;
+      moveEnt(a, -ax * push, -ay * push); moveEnt(b, ax * push, ay * push);
+    }
+  }
+}
+
+// ---------- rendering ----------
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = W * dpr; cv.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+}
+addEventListener('resize', resize);
+
+function bakeLevel() { (level.bake || bakeBunker)(); }
+
+function bakeBunker() {
+  bakeCanvas = document.createElement('canvas');
+  bakeCanvas.width = W; bakeCanvas.height = H;
+  const b = bakeCanvas.getContext('2d');
+  b.fillStyle = '#191817'; b.fillRect(0, 0, W, H);
+
+  // --- полы комнат ---
+  for (const k in ROOMS) {
+    const r = ROOMS[k];
+    b.fillStyle = r.tint;
+    b.fillRect(r.x, r.y, r.w, r.h);
+    b.strokeStyle = 'rgba(255,255,255,.022)';
+    b.lineWidth = 1;
+    for (let x = r.x + 30; x < r.x + r.w; x += 44) { b.beginPath(); b.moveTo(x, r.y); b.lineTo(x, r.y + r.h); b.stroke(); }
+    for (let y = r.y + 30; y < r.y + r.h; y += 44) { b.beginPath(); b.moveTo(r.x, y); b.lineTo(r.x + r.w, y); b.stroke(); }
+    for (let i = 0; i < 34; i++) {
+      b.fillStyle = `rgba(0,0,0,${rand(.05, .2)})`;
+      b.beginPath(); b.arc(rand(r.x + 10, r.x + r.w - 10), rand(r.y + 10, r.y + r.h - 10), rand(6, 30), 0, 7); b.fill();
+    }
+    // намёк на свет под потолком
+    const lg = b.createRadialGradient(r.x + r.w / 2, r.y + r.h / 2, 4, r.x + r.w / 2, r.y + r.h / 2, Math.max(r.w, r.h) * .7);
+    lg.addColorStop(0, 'rgba(120,110,90,.07)');
+    lg.addColorStop(1, 'rgba(0,0,0,0)');
+    b.fillStyle = lg; b.fillRect(r.x, r.y, r.w, r.h);
+  }
+  // --- коридоры ---
+  b.fillStyle = '#322f29';
+  for (let x = 300; x < 390; x += 1) b.fillRect(x, 40, 1, 540);
+  b.fillRect(650, 40, 90, 540);
+  b.fillRect(40, 270, 920, 90);
+  // сетка коридора
+  b.strokeStyle = 'rgba(255,255,255,.03)';
+  for (let x = 300; x < 390; x += 26) { b.beginPath(); b.moveTo(x, 40); b.lineTo(x, 580); b.stroke(); }
+  for (let x = 650; x < 740; x += 26) { b.beginPath(); b.moveTo(x, 40); b.lineTo(x, 580); b.stroke(); }
+  for (let y = 270; y < 360; y += 26) { b.beginPath(); b.moveTo(40, y); b.lineTo(960, y); b.stroke(); }
+
+  // --- стены ---
+  for (const w of level.walls) {
+    if (w.solid) continue;
+    b.fillStyle = '#4d4840'; b.fillRect(w.x, w.y, w.w, w.h);
+    b.fillStyle = 'rgba(255,255,255,.05)'; b.fillRect(w.x, w.y, w.w, 2);
+    b.fillStyle = 'rgba(0,0,0,.5)'; b.fillRect(w.x, w.y + w.h - 3, w.w, 3);
+    const n = Math.min(28, (w.w * w.h) / 700);
+    for (let i = 0; i < n; i++) {
+      b.fillStyle = `rgba(0,0,0,${rand(.05, .2)})`;
+      b.fillRect(rand(w.x, w.x + w.w - 6), rand(w.y, w.y + w.h - 4), rand(2, 7), rand(2, 4));
+    }
+  }
+  // --- пропсы ---
+  for (const pr of LEVEL.props) drawProp(b, pr);
+
+  // --- надписи ---
+  b.save();
+  b.fillStyle = 'rgba(190,60,40,.28)'; b.font = 'bold 24px Courier New';
+  b.fillText('ОБЪЕКТ 33', 470, 96);
+  b.fillStyle = 'rgba(180,175,160,.13)'; b.font = 'bold 17px Courier New';
+  b.fillText('ВИХРЬ · 1987', 760, 248);
+  b.fillText('НЕ ВХОДИТЬ', 62, 336);
+  b.fillStyle = 'rgba(190,60,40,.2)'; b.font = 'bold 13px Courier New';
+  b.fillText('ОНИ СЛЫШАТ ШАГИ', 150, 566);
+  b.fillStyle = 'rgba(150,170,150,.12)'; b.font = 'bold 15px Courier New';
+  b.fillText('ВЫХОД →', 812, 556);
+  b.restore();
+
+  // --- кровь ---
+  for (let i = 0; i < 16; i++) {
+    b.fillStyle = `rgba(72,18,12,${rand(.12, .28)})`;
+    b.beginPath(); b.ellipse(rand(50, 950), rand(50, 570), rand(8, 24), rand(5, 15), rand(0, 3), 0, 7); b.fill();
+  }
+  // --- укрытия ---
+  for (const h of level.hides) {
+    b.fillStyle = h.kind === 'locker' ? '#282d31' : '#312a22';
+    b.fillRect(h.x, h.y, h.w, h.h);
+    b.strokeStyle = 'rgba(0,0,0,.65)'; b.strokeRect(h.x + .5, h.y + .5, h.w - 1, h.h - 1);
+    b.strokeStyle = 'rgba(255,255,255,.08)';
+    b.beginPath(); b.moveTo(h.x + 4, h.y + h.h * .32); b.lineTo(h.x + h.w - 4, h.y + h.h * .32); b.stroke();
+    b.beginPath(); b.moveTo(h.x + 4, h.y + h.h * .68); b.lineTo(h.x + h.w - 4, h.y + h.h * .68); b.stroke();
+    b.fillStyle = 'rgba(205,195,175,.4)';
+    b.fillRect(h.x + h.w / 2 - 2, h.y + h.h * .46, 4, 10);
+  }
+}
+
+/* ---------- деревня: запечённая земля ---------- */
+function bakeVillage() {
+  bakeCanvas = document.createElement('canvas');
+  bakeCanvas.width = W; bakeCanvas.height = H;
+  const b = bakeCanvas.getContext('2d');
+  // трава
+  b.fillStyle = '#2e3d25'; b.fillRect(0, 0, W, H);
+  for (let i = 0; i < 2600; i++) {
+    const x = rand(0, W), y = rand(0, H);
+    b.fillStyle = `rgba(${rand(52, 116) | 0},${rand(84, 150) | 0},${rand(42, 78) | 0},${rand(.06, .24)})`;
+    b.beginPath(); b.ellipse(x, y, rand(6, 34), rand(4, 20), rand(0, 3), 0, 7); b.fill();
+  }
+  // дорога
+  b.fillStyle = '#5d5039';
+  b.fillRect(0, 300, W, 84);
+  b.beginPath(); b.moveTo(636, 300); b.lineTo(706, 300); b.lineTo(706, 180); b.lineTo(636, 180); b.closePath(); b.fill();
+  b.fillRect(636, 84, 70, 100);
+  for (let i = 0; i < 900; i++) {
+    const x = rand(0, W), y = Math.random() < .82 ? rand(300, 384) : rand(84, 300);
+    b.fillStyle = `rgba(${rand(70, 120) | 0},${rand(60, 96) | 0},${rand(46, 74) | 0},${rand(.06, .22)})`;
+    b.beginPath(); b.arc(x, y, rand(2, 9), 0, 7); b.fill();
+  }
+  // колеи
+  b.strokeStyle = 'rgba(30,26,20,.5)'; b.lineWidth = 6;
+  [322, 360].forEach(y => { b.beginPath(); b.moveTo(0, y); b.lineTo(W, y); b.stroke(); });
+  // лужи
+  for (let i = 0; i < 9; i++) {
+    const x = rand(60, 940), y = rand(300, 380);
+    b.fillStyle = 'rgba(40,58,62,.5)';
+    b.beginPath(); b.ellipse(x, y, rand(16, 44), rand(7, 16), rand(0, 3), 0, 7); b.fill();
+  }
+  // пропсы
+  for (const pr of VILLAGE.props || []) {
+    if (pr.kind === 'fire') {
+      b.fillStyle = '#241f19';
+      b.beginPath(); b.arc(pr.x, pr.y, 15, 0, 7); b.fill();
+      b.strokeStyle = '#3a3128'; b.lineWidth = 3;
+      b.beginPath(); b.arc(pr.x, pr.y, 15, 0, 7); b.stroke();
+      b.fillStyle = 'rgba(230,120,50,.28)';
+      b.beginPath(); b.arc(pr.x, pr.y, 9, 0, 7); b.fill();
+    } else if (pr.kind === 'hay') {
+      b.fillStyle = '#6b5c33'; b.fillRect(pr.x, pr.y, pr.w, pr.h);
+      b.strokeStyle = '#4a3f22'; b.lineWidth = 1;
+      for (let i = 4; i < pr.w; i += 7) { b.beginPath(); b.moveTo(pr.x + i, pr.y + 2); b.lineTo(pr.x + i, pr.y + pr.h - 2); b.stroke(); }
+    } else if (pr.kind === 'crate') {
+      b.fillStyle = '#3c2f20'; b.fillRect(pr.x, pr.y, pr.w, pr.h);
+      b.strokeStyle = '#5a472c'; b.lineWidth = 2; b.strokeRect(pr.x + 1, pr.y + 1, pr.w - 2, pr.h - 2);
+    } else if (pr.kind === 'log') {
+      b.fillStyle = '#33291b'; b.fillRect(pr.x, pr.y, pr.w, pr.h);
+      b.strokeStyle = 'rgba(0,0,0,.4)';
+      for (let i = 0; i < pr.w; i += 12) { b.beginPath(); b.moveTo(pr.x + i, pr.y); b.lineTo(pr.x + i, pr.y + pr.h); b.stroke(); }
+    } else if (pr.kind === 'stain') {
+      b.fillStyle = 'rgba(58,16,12,.5)';
+      b.beginPath(); b.ellipse(pr.x, pr.y, pr.w / 2, pr.h / 2, .3, 0, 7); b.fill();
+    }
+  }
+  // полы построек
+  for (const f of VILLAGE.floors || []) {
+    if (f.kind === 'plank') {
+      b.fillStyle = '#4b3a26'; b.fillRect(f.x, f.y, f.w, f.h);
+      b.strokeStyle = 'rgba(0,0,0,.35)'; b.lineWidth = 1;
+      for (let y = f.y + 6; y < f.y + f.h; y += 9) { b.beginPath(); b.moveTo(f.x, y); b.lineTo(f.x + f.w, y); b.stroke(); }
+      b.fillStyle = 'rgba(255,240,210,.05)'; b.fillRect(f.x, f.y, f.w, 2);
+    } else {
+      b.fillStyle = '#3a3527'; b.fillRect(f.x, f.y, f.w, f.h);
+      for (let i = 0; i < 90; i++) {
+        b.fillStyle = `rgba(0,0,0,${rand(.03, .14)})`;
+        b.fillRect(rand(f.x, f.x + f.w), rand(f.y, f.y + f.h), rand(2, 10), rand(1, 4));
+      }
+    }
+  }
+  // стены и постройки
+  for (const w of VILLAGE.walls) {
+    b.fillStyle = 'rgba(0,0,0,.38)';
+    b.fillRect(w.x + 4, w.y + 5, w.w, w.h);
+  }
+  for (const w of VILLAGE.walls) bakeWall(b, w);
+  // надписи на заборе и воротах
+  b.save();
+  b.fillStyle = 'rgba(210,200,180,.16)'; b.font = 'bold 16px Courier New';
+  b.fillText('ЭВАКО', 892, 74);
+  b.fillStyle = 'rgba(200,60,40,.22)'; b.font = 'bold 13px Courier New';
+  b.fillText('НЕ ВЫСОВЫВАЙСЯ', 214, 250);
+  b.restore();
+}
+
+function bakeWall(b, w) {
+  const k = w.kind;
+  if (k === 'forest') {
+    b.fillStyle = '#141f13'; b.fillRect(w.x, w.y, w.w, w.h);
+    const n = Math.round((w.w * w.h) / 1400);
+    for (let i = 0; i < n; i++) {
+      const x = rand(w.x, w.x + w.w), y = rand(w.y, w.y + w.h);
+      b.fillStyle = `rgba(${rand(18, 46) | 0},${rand(38, 74) | 0},${rand(20, 42) | 0},.95)`;
+      b.beginPath(); b.arc(x, y, rand(11, 24), 0, 7); b.fill();
+      b.fillStyle = 'rgba(0,0,0,.35)';
+      b.beginPath(); b.arc(x + 4, y + 5, rand(7, 16), 0, 7); b.fill();
+    }
+    return;
+  }
+  if (k === 'tree') {
+    b.fillStyle = 'rgba(0,0,0,.4)';
+    b.beginPath(); b.arc(w.x + 17, w.y + 19, 15, 0, 7); b.fill();
+    b.fillStyle = '#25361f';
+    b.beginPath(); b.arc(w.x + 13, w.y + 13, 14, 0, 7); b.fill();
+    b.fillStyle = '#31461f';
+    b.beginPath(); b.arc(w.x + 11, w.y + 10, 9, 0, 7); b.fill();
+    return;
+  }
+  if (k === 'well') {
+    b.fillStyle = '#4c4a44';
+    b.beginPath(); b.arc(w.x + w.w / 2, w.y + w.h / 2, w.w / 2, 0, 7); b.fill();
+    b.fillStyle = '#14161a';
+    b.beginPath(); b.arc(w.x + w.w / 2, w.y + w.h / 2, w.w / 2 - 8, 0, 7); b.fill();
+    b.strokeStyle = '#6b675c'; b.lineWidth = 2;
+    b.beginPath(); b.arc(w.x + w.w / 2, w.y + w.h / 2, w.w / 2 - 4, 0, 7); b.stroke();
+    return;
+  }
+  if (k === 'truck') {
+    b.fillStyle = '#3d4433'; b.fillRect(w.x, w.y, w.w, w.h);
+    b.fillStyle = '#2b3128'; b.fillRect(w.x + 6, w.y + 6, w.w - 34, w.h - 12);
+    b.fillStyle = '#4b5340'; b.fillRect(w.x + w.w - 26, w.y + 8, 20, w.h - 16);
+    b.fillStyle = '#15171a';
+    [[w.x + 16, w.y - 3], [w.x + w.w - 30, w.y - 3], [w.x + 16, w.y + w.h - 9], [w.x + w.w - 30, w.y + w.h - 9]]
+      .forEach(([x, y]) => b.fillRect(x, y, 16, 12));
+    b.strokeStyle = 'rgba(0,0,0,.5)'; b.strokeRect(w.x + .5, w.y + .5, w.w - 1, w.h - 1);
+    return;
+  }
+  if (k === 'fence') {
+    b.fillStyle = '#3a2e1e'; b.fillRect(w.x, w.y, w.w, w.h);
+    b.strokeStyle = '#54432c'; b.lineWidth = 1;
+    if (w.w > w.h) { for (let x = w.x; x < w.x + w.w; x += 14) { b.beginPath(); b.moveTo(x, w.y); b.lineTo(x, w.y + w.h); b.stroke(); } }
+    else { for (let y = w.y; y < w.y + w.h; y += 14) { b.beginPath(); b.moveTo(w.x, y); b.lineTo(w.x + w.w, y); b.stroke(); } }
+    return;
+  }
+  if (k === 'stone') {
+    b.fillStyle = '#4a4a44'; b.fillRect(w.x, w.y, w.w, w.h);
+    b.fillStyle = 'rgba(255,255,255,.06)'; b.fillRect(w.x, w.y, w.w, 2);
+    b.fillStyle = 'rgba(0,0,0,.45)'; b.fillRect(w.x, w.y + w.h - 3, w.w, 3);
+    return;
+  }
+  // wood / shed: бревенчатые стены
+  const base = k === 'shed' ? '#4a4231' : '#5c4430';
+  b.fillStyle = base; b.fillRect(w.x, w.y, w.w, w.h);
+  b.strokeStyle = 'rgba(0,0,0,.45)'; b.lineWidth = 1;
+  if (w.w > w.h) {
+    for (let y = w.y + 4; y < w.y + w.h; y += 5) { b.beginPath(); b.moveTo(w.x, y); b.lineTo(w.x + w.w, y); b.stroke(); }
+  } else {
+    for (let x = w.x + 4; x < w.x + w.w; x += 5) { b.beginPath(); b.moveTo(x, w.y); b.lineTo(x, w.y + w.h); b.stroke(); }
+  }
+  b.fillStyle = 'rgba(255,255,255,.05)'; b.fillRect(w.x, w.y, w.w, 2);
+  b.fillStyle = 'rgba(0,0,0,.5)'; b.fillRect(w.x, w.y + w.h - 2, w.w, 2);
+}
+
+function drawProp(b, p) {
+  const { x, y, w, h, kind } = p;
+  if (kind === 'heli') { drawHeliWreck(b, x, y, w, h); return; }
+  if (kind === 'crate' || kind === 'shelf') {
+    b.fillStyle = '#3a2f22'; b.fillRect(x, y, w, h);
+    b.strokeStyle = '#241c13'; b.lineWidth = 2; b.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    b.beginPath(); b.moveTo(x, y); b.lineTo(x + w, y + h); b.moveTo(x + w, y); b.lineTo(x, y + h); b.stroke();
+    return;
+  }
+  if (kind === 'machine' || kind === 'gen' || kind === 'console') {
+    b.fillStyle = '#23262a'; b.fillRect(x, y, w, h);
+    b.strokeStyle = '#3a4048'; b.lineWidth = 1; b.strokeRect(x + .5, y + .5, w - 1, h - 1);
+    b.fillStyle = '#2e343a';
+    for (let i = x + 6; i < x + w - 4; i += 12) b.fillRect(i, y + 4, 4, h - 8);
+    b.fillStyle = 'rgba(120,200,150,.28)';
+    b.fillRect(x + 4, y + 4, 3, 3);
+    return;
+  }
+  // pillar / pipe
+  b.fillStyle = '#25282b'; b.fillRect(x, y, w, h);
+  b.strokeStyle = '#3c4249'; b.lineWidth = 1; b.strokeRect(x + .5, y + .5, w - 1, h - 1);
+  b.fillStyle = 'rgba(255,255,255,.05)'; b.fillRect(x + 2, y, 3, h);
+}
+
+function drawHeliWreck(c, x, y, w, h) {
+  c.save();
+  c.translate(x, y);
+  c.fillStyle = '#22262a'; c.fillRect(0, 10, w, h - 14);
+  c.fillStyle = '#1a1d20'; c.beginPath(); c.ellipse(w * .6, 18, 22, 12, -.3, 0, 7); c.fill();
+  c.strokeStyle = '#3b4046'; c.lineWidth = 4;
+  c.beginPath(); c.moveTo(6, 8); c.lineTo(34, -14); c.stroke();
+  c.beginPath(); c.moveTo(4, 12); c.lineTo(40, 4); c.stroke();
+  c.fillStyle = 'rgba(200,80,40,.35)'; c.fillRect(8, 14, 12, 8);
+  c.restore();
+}
+
+function render() {
+  const p = player;
+  const sh = state.shake > 0 ? state.shake : 0;
+  const ox = sh ? rand(-sh, sh) : 0, oy = sh ? rand(-sh, sh) : 0;
+  cam.x = clamp(p.x - W / 2, 0, 0); cam.y = clamp(p.y - H / 2, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(ox, oy);
+
+  // 1. запечённая геометрия
+  if (bakeCanvas) ctx.drawImage(bakeCanvas, 0, 0);
+
+  // 2. предметы
+  for (const it of items) {
+    if (it.taken) continue;
+    const bob = Math.sin(state.time * 2 + it.bob) * 2;
+    const col = it.type === 'fuse' ? '#e8792f' : it.type === 'battery' ? '#c9a83c' : '#7fb0c0';
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(it.x, it.y + bob, 0, it.x, it.y + bob, 34);
+    g.addColorStop(0, it.type === 'fuse' ? 'rgba(232,121,47,.35)' : 'rgba(120,170,190,.28)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(it.x, it.y + bob, 34, 0, 7); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = col;
+    ctx.fillRect(it.x - 4, it.y - 5 + bob, 8, 10);
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.fillRect(it.x - 2, it.y - 3 + bob, 2, 6);
+  }
+
+  // 3. двери
+  for (const d of doors) {
+    if (d.closed) {
+      ctx.fillStyle = '#4a3a2a'; ctx.fillRect(d.x, d.y, d.w, d.h);
+      ctx.fillStyle = 'rgba(232,121,47,.5)';
+      for (let i = 0; i < 3; i++) ctx.fillRect(d.x + 6 + i * 22, d.y + 4, 3, d.h - 8);
+    } else {
+      ctx.fillStyle = 'rgba(74,58,42,.35)';
+      ctx.fillRect(d.x, d.y, 6, d.h);
+    }
+  }
+
+  // 4. роботы
+  for (const e of enemies) { if (e.dead) drawCorpse(e); else drawRobot(e); }
+
+  // 5. игрок
+  if (!p.hidden) drawPlayer();
+
+  // трассеры
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const b of bullets) {
+    const l = b.len || 18, a = Math.atan2(b.vy, b.vx);
+    ctx.strokeStyle = b.col;
+    ctx.lineWidth = b.owner === 'player' ? 2 : 1.6;
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y);
+    ctx.lineTo(b.x - Math.cos(a) * l, b.y - Math.sin(a) * l);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 6. частицы
+  for (const q of particles) {
+    ctx.globalAlpha = clamp(q.life / q.max, 0, 1);
+    ctx.fillStyle = q.col; ctx.fillRect(q.x, q.y, q.s, q.s);
+  }
+  ctx.globalAlpha = 1;
+
+  // 7. темнота + свет
+  drawLighting();
+
+  // 8. поверх темноты — то, что должно читаться
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const it of items) {
+    if (it.taken) continue;
+    const bob = Math.sin(state.time * 2 + it.bob) * 2;
+    ctx.fillStyle = it.type === 'fuse' ? 'rgba(255,150,70,.9)' : 'rgba(150,210,230,.75)';
+    ctx.beginPath(); ctx.arc(it.x, it.y + bob, 2.2, 0, 7); ctx.fill();
+  }
+  for (const e of enemies) {
+    const col = e.state === 'hunt' ? 'rgba(255,60,40,.95)' : e.state === 'search' ? 'rgba(255,190,60,.85)' : 'rgba(255,120,60,.7)';
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(e.x + Math.cos(e.face) * 9, e.y + Math.sin(e.face) * 9, 2.4, 0, 7); ctx.fill();
+    if (e.state === 'hunt') {
+      const g = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, 46);
+      g.addColorStop(0, 'rgba(255,50,30,.28)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e.x, e.y, 46, 0, 7); ctx.fill();
+    }
+  }
+  if (level.id === 'cellar') {
+    const v = ROOMS.vent;
+    const ready = player.inv.fuse >= 3 && player.inv.part >= 1;
+    const px = v.x + v.w * 0.62, py = v.y + v.h * 0.55;
+    const pulse = .5 + .5 * Math.sin(state.time * 2.4);
+    const g = ctx.createRadialGradient(px, py, 0, px, py, ready ? 90 : 46);
+    g.addColorStop(0, ready ? `rgba(150,210,255,${.30 + pulse * .22})` : 'rgba(120,140,160,.12)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, ready ? 90 : 46, 0, 7); ctx.fill();
+    if (ready) {
+      ctx.strokeStyle = `rgba(190,230,255,${.35 + pulse * .4})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(px, py, 16 + pulse * 5, 0, 7); ctx.stroke();
+    }
+  }
+  if (level.id === 'village') {
+    const ev = level.evac;
+    const cx = ev.x + ev.w / 2, cy = ev.y + ev.h / 2;
+    const pulse = .5 + .5 * Math.sin(state.time * 2.2);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 120);
+    g.addColorStop(0, `rgba(120,255,150,${.16 + pulse * .16})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 120, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(150,255,180,${.3 + pulse * .35})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, 26 + pulse * 6, 0, 7); ctx.stroke();
+    // дымовая шашка
+    for (let i = 0; i < 5; i++) {
+      const t = (state.time * .5 + i * .2) % 1;
+      ctx.fillStyle = `rgba(190,220,190,${.10 * (1 - t)})`;
+      ctx.beginPath(); ctx.arc(cx + Math.sin(t * 6 + i) * 14, cy - t * 70, 10 + t * 26, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = `rgba(160,255,180,${.5 + pulse * .4})`;
+    ctx.font = 'bold 12px Courier New'; ctx.textAlign = 'center';
+    ctx.fillText('ЭВАКУАЦИЯ', cx, cy - 58);
+  }
+  for (const f of state.flashes) {
+    ctx.fillStyle = `rgba(255,220,150,${f.t})`;
+    ctx.beginPath(); ctx.arc(f.x, f.y, 30 * (1 - f.t) + 8, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+  ctx.restore();
+
+  // 9. вид из укрытия
+  if (p.hidden) drawHiddenView();
+  // 10. пост-эффекты
+  drawVignette();
+  drawGrain();
+  drawAim();
+}
+
+function drawPlayer() {
+  const p = player;
+  // мягкое пятно под игроком — чтобы не терялся на траве
+  ctx.save();
+  const gl = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 26);
+  gl.addColorStop(0, 'rgba(210,230,180,.20)');
+  gl.addColorStop(1, 'rgba(210,230,180,0)');
+  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(p.x, p.y, 26, 0, 7); ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.ang);
+  // тело
+  ctx.fillStyle = p.crouch ? '#4c5f3f' : '#59704a';
+  ctx.beginPath(); ctx.ellipse(0, 0, 11, p.crouch ? 7 : 9, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(240,246,214,.75)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.ellipse(0, 0, 11, p.crouch ? 7 : 9, 0, 0, 7); ctx.stroke();
+  ctx.fillStyle = '#2b3328';
+  ctx.beginPath(); ctx.arc(2, 0, 6, 0, 7); ctx.fill();
+  // каска
+  ctx.fillStyle = '#4d5c3e';
+  ctx.beginPath(); ctx.arc(4, 0, 5, 0, 7); ctx.fill();
+  // руки/оружие
+  const rk = player.recoil * 4;
+  if (player.weapon === 'm16') {
+    ctx.fillStyle = '#20241d'; ctx.fillRect(6, -2, 15, 4);
+    ctx.fillStyle = '#23272a'; ctx.fillRect(12, -3.5, 26 - rk, 7);
+    ctx.fillStyle = '#2f3538'; ctx.fillRect(26 - rk, -2, 12, 4);
+    ctx.fillStyle = '#191c1e'; ctx.fillRect(16, 3, 5, 5);   // магазин
+    ctx.fillStyle = '#3a4043'; ctx.fillRect(10, -5, 8, 2);
+  } else if (player.weapon === 'deagle') {
+    ctx.fillStyle = '#20241d'; ctx.fillRect(6, -2, 10, 4);
+    ctx.fillStyle = '#2b3033'; ctx.fillRect(13 - rk, -3, 14, 6);
+    ctx.fillStyle = '#3c4347'; ctx.fillRect(24 - rk, -2, 4, 4);
+    ctx.fillStyle = '#1a1d1f'; ctx.fillRect(14, 2, 4, 5);
+  } else {
+    ctx.fillStyle = '#20241d';
+    ctx.fillRect(6, -3, 13, 5);
+  }
+  ctx.restore();
+  if (p.hurtTimer > 0) {
+    ctx.strokeStyle = `rgba(190,40,30,${p.hurtTimer})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 16 + (1 - p.hurtTimer) * 8, 0, 7); ctx.stroke();
+  }
+}
+
+function drawRobot(e) {
+  if (e.kind === 'grunt' || e.kind === 'marks') { drawMilitia(e); return; }
+  ctx.save();
+  ctx.translate(e.x, e.y);
+  ctx.rotate(e.face);
+  const s = e.kind === 'hunter' ? 1.3 : e.kind === 'drone' ? 0.75 : 1;
+  // ноги
+  const step = Math.sin(e.phase * 9) * 4 * s;
+  ctx.fillStyle = '#1b1e20';
+  ctx.fillRect(-4 * s, -9 * s + step, 9 * s, 5 * s);
+  ctx.fillRect(-4 * s, 4 * s - step, 9 * s, 5 * s);
+  // корпус
+  ctx.fillStyle = '#2b3033';
+  ctx.beginPath(); ctx.ellipse(0, 0, 11 * s, 9 * s, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#454d52'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.ellipse(0, 0, 11 * s, 9 * s, 0, 0, 7); ctx.stroke();
+  // голова-сканер
+  ctx.fillStyle = '#3a4247';
+  ctx.beginPath(); ctx.arc(6 * s, 0, 6 * s, 0, 7); ctx.fill();
+  // глаз
+  ctx.fillStyle = e.state === 'hunt' ? '#ff3a24' : e.state === 'search' ? '#ffb43c' : '#ff7a3c';
+  ctx.beginPath(); ctx.arc(10 * s, 0, 2.6 * s, 0, 7); ctx.fill();
+  // антенна
+  ctx.strokeStyle = '#4a5257'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(-3 * s, -5 * s); ctx.lineTo(-9 * s, -11 * s); ctx.stroke();
+  ctx.restore();
+  // конус обзора
+  if (e.state === 'hunt' || e.state === 'search') {
+    ctx.save();
+    ctx.globalAlpha = e.state === 'hunt' ? .1 : .05;
+    ctx.fillStyle = e.state === 'hunt' ? '#ff4020' : '#ffb43c';
+    ctx.beginPath(); ctx.moveTo(e.x, e.y);
+    ctx.arc(e.x, e.y, e.vision, e.face - .75, e.face + .75);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  if (e.state === 'hunt') {
+    ctx.fillStyle = '#ff4a2a';
+    ctx.font = 'bold 11px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillText('!', e.x, e.y - 22);
+  }
+}
+
+/* ---------- люди-противники ---------- */
+function drawMilitia(e) {
+  const s = 1;
+  ctx.save();
+  ctx.translate(e.x, e.y);
+  ctx.rotate(e.face);
+  // тень
+  ctx.fillStyle = 'rgba(0,0,0,.35)';
+  ctx.beginPath(); ctx.ellipse(0, 3, 13, 9, 0, 0, 7); ctx.fill();
+  // ноги
+  const step = Math.sin(e.phase * 9) * 3.5;
+  ctx.fillStyle = '#2a2b23';
+  ctx.fillRect(-5, -8 + step, 10, 5);
+  ctx.fillRect(-5, 3 - step, 10, 5);
+  // тело
+  ctx.fillStyle = e.hitT > 0 ? '#b04a36' : (e.kind === 'marks' ? '#6a7050' : '#575f42');
+  ctx.beginPath(); ctx.ellipse(0, 0, 11, 8.5, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(12,14,10,.9)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(0, 0, 11, 8.5, 0, 0, 7); ctx.stroke();
+  // разгрузка
+  ctx.fillStyle = '#2a2d24';
+  ctx.fillRect(-3, -7, 9, 14);
+  // голова
+  ctx.fillStyle = '#7a6647';
+  ctx.beginPath(); ctx.arc(5, 0, 5.4, 0, 7); ctx.fill();
+  ctx.fillStyle = '#565044';
+  ctx.beginPath(); ctx.arc(5, 0, 5.4, -1.5, 1.5); ctx.fill();
+  // ствол
+  ctx.fillStyle = '#22262a';
+  if (e.kind === 'marks') ctx.fillRect(9, -1.6, 22, 3.2);
+  else ctx.fillRect(9, -2, 16, 4);
+  ctx.restore();
+  // полоска здоровья
+  if (e.hp < e.maxHp) {
+    const w = 26, h = 3;
+    ctx.fillStyle = 'rgba(0,0,0,.6)';
+    ctx.fillRect(e.x - w / 2, e.y - 20, w, h);
+    ctx.fillStyle = e.hp / e.maxHp > .5 ? '#8fbf5a' : '#d9a03a';
+    ctx.fillRect(e.x - w / 2, e.y - 20, w * (e.hp / e.maxHp), h);
+  }
+  if (e.state === 'hunt') {
+    ctx.fillStyle = '#ff4a2a';
+    ctx.font = 'bold 11px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillText('!', e.x, e.y - 26);
+  }
+}
+
+function drawCorpse(e) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(58,14,10,.42)';
+  ctx.beginPath(); ctx.ellipse(e.x, e.y + 2, 20, 14, .5, 0, 7); ctx.fill();
+  ctx.translate(e.x, e.y);
+  ctx.rotate(e.face + .6);
+  ctx.fillStyle = '#33352b';
+  ctx.beginPath(); ctx.ellipse(0, 0, 12, 7, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#5c4d36';
+  ctx.beginPath(); ctx.arc(7, 2, 5, 0, 7); ctx.fill();
+  ctx.fillStyle = '#1f2226';
+  ctx.fillRect(-2, -8, 18, 3);
+  ctx.restore();
+}
+
+/* ---------- прицел ---------- */
+function drawAim() {
+  if (state.mode !== 'play' || !player.weapon || player.hidden) return;
+  const g = gun(); if (!g) return;
+  const spread = g.spread + player.recoil * 0.14;
+  const r = 7 + spread * 420;
+  const mx = mouse.x, my = mouse.y;
+  ctx.save();
+  ctx.strokeStyle = player.reloading > 0 ? 'rgba(255,180,90,.75)' : 'rgba(235,225,200,.8)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.arc(mx, my, r, 0, 7); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(mx - r - 9, my); ctx.lineTo(mx - r + 2, my);
+  ctx.moveTo(mx + r - 2, my); ctx.lineTo(mx + r + 9, my);
+  ctx.moveTo(mx, my - r - 9); ctx.lineTo(mx, my - r + 2);
+  ctx.moveTo(mx, my + r - 2); ctx.lineTo(mx, my + r + 9);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,120,80,.9)';
+  ctx.fillRect(mx - 1, my - 1, 2, 2);
+  if (player.reloading > 0) {
+    ctx.strokeStyle = 'rgba(255,180,90,.55)';
+    ctx.beginPath(); ctx.arc(mx, my, r + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - player.reloading / g.reload)); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawLighting() {
+  if (!lightCanvas) { lightCanvas = document.createElement('canvas'); lightCanvas.width = W; lightCanvas.height = H; lctx = lightCanvas.getContext('2d'); }
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  lctx.globalCompositeOperation = 'source-over';
+  lctx.clearRect(0, 0, W, H);
+  lctx.fillStyle = level.id === 'village' ? 'rgba(10,14,20,0.13)' : 'rgba(6,7,10,0.62)';
+  lctx.fillRect(0, 0, W, H);
+
+  lctx.globalCompositeOperation = 'destination-out';
+  // мягкий ореол вокруг игрока
+  punch(lctx, player.x, player.y, 132, .95);
+  // фонарь
+  if (player.flashlight && player.battery > 0) {
+    const flick = player.battery < 20 ? (Math.random() < .12 ? .35 : 1) : 1;
+    cone(lctx, player.x, player.y, player.ang, 330, 0.42, .95 * flick);
+    punch(lctx, player.x + Math.cos(player.ang) * 40, player.y + Math.sin(player.ang) * 40, 60, .5);
+  }
+  // подсветка комнаты, в которой игрок
+  if (level.id === 'cellar') for (const k in ROOMS) {
+    const r = ROOMS[k];
+    if (player.x > r.x - 20 && player.x < r.x + r.w + 20 && player.y > r.y - 20 && player.y < r.y + r.h + 20) {
+      punch(lctx, r.x + r.w / 2, r.y + r.h / 2, Math.max(r.w, r.h) * .82, .52);
+    }
+  }
+  // аварийные лампы
+  for (const l of lights) {
+    const fl = .75 + Math.sin(state.time * 3 + l.p) * .25;
+    punch(lctx, l.x, l.y, l.r * 1.4, .68 * fl);
+  }
+  // глаза роботов светят сами
+  for (const e of enemies) {
+    punch(lctx, e.x, e.y, 26, .22);
+  }
+  lctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(lightCanvas, 0, 0);
+
+  // теплый оттенок от ламп
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const l of lights) {
+    const g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
+    g.addColorStop(0, 'rgba(255,170,80,.16)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(l.x, l.y, l.r, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+  // рассвет над деревней
+  if (level.id === 'village') {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const dg = ctx.createLinearGradient(0, 0, 0, H);
+    dg.addColorStop(0, 'rgba(96,118,150,.16)');
+    dg.addColorStop(.55, 'rgba(70,84,96,.07)');
+    dg.addColorStop(1, 'rgba(20,24,26,0)');
+    ctx.fillStyle = dg; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+}
+function punch(c, x, y, r, a) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, `rgba(0,0,0,${a})`);
+  g.addColorStop(.55, `rgba(0,0,0,${a * .5})`);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+}
+function cone(c, x, y, ang, len, half, a) {
+  const g = c.createRadialGradient(x, y, 10, x, y, len);
+  g.addColorStop(0, `rgba(0,0,0,${a})`);
+  g.addColorStop(.6, `rgba(0,0,0,${a * .6})`);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = g;
+  c.beginPath(); c.moveTo(x, y);
+  c.arc(x, y, len, ang - half, ang + half);
+  c.closePath(); c.fill();
+}
+let hideCanvas = null, hctx = null;
+function drawHiddenView() {
+  if (!hideCanvas) { hideCanvas = document.createElement('canvas'); hideCanvas.width = W; hideCanvas.height = H; hctx = hideCanvas.getContext('2d'); }
+  hctx.setTransform(1, 0, 0, 1, 0, 0);
+  hctx.globalCompositeOperation = 'source-over';
+  hctx.clearRect(0, 0, W, H);
+  hctx.fillStyle = 'rgba(4,4,6,0.96)';
+  hctx.fillRect(0, 0, W, H);
+
+  const cx = player.x, cy = player.y;
+  hctx.globalCompositeOperation = 'destination-out';
+  // овальная щель между створками: широко по горизонтали, узко по вертикали
+  hctx.save();
+  hctx.translate(cx, cy);
+  hctx.scale(1, 0.34);
+  const g = hctx.createRadialGradient(0, 0, 8, 0, 0, 320);
+  g.addColorStop(0, 'rgba(0,0,0,1)');
+  g.addColorStop(.55, 'rgba(0,0,0,.92)');
+  g.addColorStop(.85, 'rgba(0,0,0,.45)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  hctx.fillStyle = g;
+  hctx.fillRect(-320, -320, 640, 640);
+  hctx.restore();
+  hctx.globalCompositeOperation = 'source-over';
+
+  ctx.drawImage(hideCanvas, 0, 0);
+
+  // металлические створки и ручка
+  ctx.save();
+  ctx.strokeStyle = 'rgba(150,150,150,.10)';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(cx - 240, cy - 62); ctx.lineTo(cx + 240, cy - 62); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - 240, cy + 62); ctx.lineTo(cx + 240, cy + 62); ctx.stroke();
+  ctx.fillStyle = 'rgba(180,180,180,.2)';
+  ctx.fillRect(cx + 40, cy + 44, 24, 5);
+  ctx.restore();
+}
+function drawVignette() {
+  const vg = level.id === 'village' ? .34 : .5;
+  const g = ctx.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, H * .92);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, `rgba(0,0,0,${vg})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // повреждение
+  if (player.hp < 45) {
+    const a = (1 - player.hp / 45) * .5;
+    const rg = ctx.createRadialGradient(W / 2, H / 2, H * .18, W / 2, H / 2, H * .78);
+    rg.addColorStop(0, 'rgba(120,10,8,0)');
+    rg.addColorStop(1, `rgba(130,14,10,${a})`);
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  }
+}
+let grainPat = null;
+function drawGrain() {
+  if (!grainPat) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'), im = g.createImageData(128, 128);
+    for (let i = 0; i < im.data.length; i += 4) {
+      const v = Math.random() * 255;
+      im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 16;
+    }
+    g.putImageData(im, 0, 0);
+    grainPat = ctx.createPattern(c, 'repeat');
+  }
+  ctx.save();
+  ctx.globalAlpha = .32;
+  ctx.translate((state.time * 60) % 128, (state.time * 43) % 128);
+  ctx.fillStyle = grainPat; ctx.fillRect(-128, -128, W + 256, H + 256);
+  ctx.restore();
+  // скан-линии
+  ctx.save();
+  ctx.globalAlpha = .05; ctx.fillStyle = '#000';
+  for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1);
+  ctx.restore();
+}
+function drawReticle() {
+  if (state.mode !== 'play') return;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(230,220,200,.4)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 5, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(mouse.x - 9, mouse.y); ctx.lineTo(mouse.x - 6, mouse.y);
+  ctx.moveTo(mouse.x + 6, mouse.y); ctx.lineTo(mouse.x + 9, mouse.y); ctx.stroke();
+  ctx.restore();
+}
+
+// ---------- HUD ----------
+function updateHUD() {
+  const p = player;
+  els.bars.hp.style.transform = `scaleX(${p.hp / 100})`;
+  els.bars.st.style.transform = `scaleX(${p.stamina / 100})`;
+  els.bars.fl.style.transform = `scaleX(${p.battery / 100})`;
+  els.bars.fl.classList.toggle('off', !p.flashlight);
+  const inv = [['fuse', '◆', p.inv.fuse], ['part', '⚙', p.inv.part], ['battery', '▮', p.inv.battery], ['card', '▤', p.inv.card]];
+  els.inv.innerHTML = inv.map(([k, ico, n]) =>
+    `<div class="slot ${n ? 'has' : ''}">${ico}${n ? `<b>${n}</b>` : ''}</div>`).join('');
+  const alertLvl = enemies.reduce((m, e) => Math.max(m, e.state === 'hunt' ? 1 : e.state === 'search' ? .6 : e.alert * .3), 0);
+  els.alert.classList.toggle('on', alertLvl > .25);
+  els.alertTxt.textContent = alertLvl > .95 ? 'ОНИ ВИДЯТ ТЕБЯ' : alertLvl > .5 ? 'ОН ИЩЕТ' : 'ОНИ БЛИЗКО';
+  els.alertTxt.classList.toggle('hunt', alertLvl > .95);
+  els.alertBar.style.transform = `scaleX(${clamp(alertLvl, 0, 1)})`;
+  els.alertBar.style.background = alertLvl > .95 ? '#e0512f' : '#e0b53f';
+  const gn = $('gunName'), ga = $('gunAmmo');
+  if (gn && ga) {
+    const g = gun();
+    if (g) {
+      const a = ammoOf(player.weapon);
+      gn.textContent = g.name;
+      ga.textContent = a.mag + ' / ' + a.reserve;
+      ga.className = a.mag === 0 ? 'empty' : (a.mag <= Math.ceil(g.mag * 0.25) ? 'low' : '');
+    } else { gn.textContent = 'БЕЗ ОРУЖИЯ'; ga.textContent = '—'; ga.className = ''; }
+  }
+  const rm = roomOf(player);
+  const fl = level.id === 'village'
+    ? (player.y < 200 ? 'СЕВЕРНАЯ ОКРАИНА' : player.y > 400 ? 'ЮЖНЫЙ КРАЙ' : 'ДЕРЕВНЯ · УЛИЦА')
+    : (rm ? ROOMS[rm].name : 'КОРИДОР');
+  if (els.floor.textContent !== fl) els.floor.textContent = fl;
+  updateTask();
+  const t = AU.on ? (alertLvl > .5 ? .5 + alertLvl * .5 : .18) : 0;
+  AU.setTension(t);
+}
+function updateTask() {
+  if (state.mode === 'win' || state.mode === 'lose') return;
+  if (level.id === 'village') {
+    const dg = ammoOf('deagle'), m = ammoOf('m16');
+    if (!dg.owned) els.task.textContent = 'Забрать DESERT EAGLE у люка подвала — он лежит на ступенях.';
+    else if (!m.owned) els.task.textContent = 'Найти M16A1: сарай в северной части деревни.';
+    else if (state.holding) els.task.textContent = 'Держись у шашки: борт через ' + Math.max(0, Math.ceil(state.holdT)) + ' с.';
+    else if (!state.sawEvac) els.task.textContent = 'Пробиться к точке эвакуации — зелёная дымовая шашка на востоке.';
+    else els.task.textContent = 'Эвакуация рядом. Дойди до шашки и держись.';
+    return;
+  }
+  const f = player.inv.fuse;
+  const pr = player.inv.part;
+  if (f < 3) els.task.textContent = `Найди предохранители для вентиляции (${f}/3) и деталь для вентилятора (${Math.min(pr,1)}/1).`;
+  else if (pr < 1) els.task.textContent = 'Предохранители есть. Нужна деталь — ищи на складе или в генераторной.';
+  else els.task.textContent = 'Всё собрано. Дойди до вентиляционной — правый нижний отсек.';
+}
+function roomOf(p) {
+  for (const k in ROOMS) {
+    const r = ROOMS[k];
+    if (p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) return k;
+  }
+  return null;
+}
+
+// ---------- loop ----------
+let last = performance.now();
+function tick(dt) {
+  state.time += dt;
+  if (state.mode === 'play') {
+    state.playtime += dt;
+    updatePlayer(dt);
+    updateEnemies(dt);
+    updateBullets(dt);
+    for (const q of particles) {
+      q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt;
+      q.vx *= 0.94; q.vy *= 0.94;
+    }
+    particles = particles.filter(q => q.life > 0);
+    // авто-сбор
+    for (const it of items) if (!it.taken && dist(player, it) < 22) takeItem(it);
+    for (const f of state.flashes) f.t -= dt;
+    state.flashes = state.flashes.filter(f => f.t > 0);
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 26);
+    // редкие звуки бункера
+    state.ambT = (state.ambT || 0) - dt;
+    if (state.ambT <= 0) {
+      state.ambT = rand(9, 22);
+      const k = Math.random();
+      if (k < .34) AU.noise(.5, .1, rand(180, 320));
+      else if (k < .7) AU.beep(rand(70, 110), rand(.15, .4), .05, 'sine');
+      else AU.noise(.12, .09, rand(1400, 2600));
+    }
+    // сердцебиение в опасности
+    const hbLvl = enemies.reduce((m, e) => Math.max(m, e.state === 'hunt' ? 1 : e.state === 'search' ? .55 : 0), 0);
+    if (hbLvl > .3) {
+      state.hbT = (state.hbT || 0) - dt;
+      if (state.hbT <= 0) {
+        state.hbT = hbLvl > .9 ? .52 : .95;
+        AU.beep(58, .16, .12 * hbLvl, 'sine');
+        setTimeout(() => AU.beep(48, .2, .09 * hbLvl, 'sine'), 150);
+      }
+    }
+    // выход
+    if (level.id === 'village') {
+      const ev = level.evac;
+      if (player.x > ev.x - 300) state.sawEvac = true;
+      const inside = player.x > ev.x - 14 && player.x < ev.x + ev.w + 14 &&
+                     player.y > ev.y - 14 && player.y < ev.y + ev.h + 14;
+      if (inside && !state.holding) {
+        state.holding = true;
+        state.holdT = 26;
+        state.waveT = 1.2;
+        sub('Ты на точке. Борт на подходе — держись 26 секунд.', 4.2);
+        AU.beep(520, .3, .12, 'sine'); setTimeout(() => AU.beep(700, .4, .12, 'sine'), 320);
+      }
+      if (state.holding) {
+        if (inside) {
+          state.holdT -= dt;
+          state.waveT -= dt;
+          if (state.waveT <= 0 && state.holdT > 2) { state.waveT = 8; reinforce(); }
+          if (state.holdT <= 0) { win(); return; }
+        } else subOnce('leave', 'Ты вышел из зоны. Борт не сядет — вернись к шашке.', 3.5);
+      }
+    }
+    const v = ROOMS.vent;
+    const inVent = level.id === 'cellar' && player.x > v.x + 70 && player.x < v.x + v.w - 30 &&
+                   player.y > v.y + 50 && player.y < v.y + v.h - 40;
+    if (inVent && player.inv.fuse >= 3 && player.inv.part >= 1) win();
+    if (inVent && player.inv.fuse >= 3 && player.inv.part < 1 && !state.ventHint) {
+      state.ventHint = true; sub('Вентилятор без детали. Найди хоть одну на складе.');
+    }
+    if (!inVent) state.ventHint = false;
+    updateHUD();
+  }
+}
+
+function frame(now) {
+  let dt = (now - last) / 1000; last = now;
+  tick(clamp(dt, 0, .05));
+  render();
+  requestAnimationFrame(frame);
+}
+
+// ---------- boot ----------
+function newGame() {
+  AU.init();
+  startChapter(state.chapter === 2 ? 'village' : 'cellar');
+}
+
+function startChapter(id) {
+  level = LEVELS[id] || LEVELS.cellar;
+  state.chapter = level.id === 'village' ? 2 : 1;
+  state.mode = 'play';
+  state.time = 0;
+  seenSubs.clear();
+  resetWorld();
+  showScreen(null);
+  els.hud.classList.add('on');
+  if (els.chapter) els.chapter.textContent = state.chapter === 2 ? 'ДЕРЕВНЯ · ЭВАКУАЦИЯ' : 'БУНКЕР-33 · ПОДВАЛ';
+  if (state.chapter === 2) {
+    sub('Ты выбрался. Люк за спиной, деревня впереди.', 4);
+    setTimeout(() => sub('Они ходят по улице. Не стой на открытом.', 4.5), 4200);
+  } else {
+    sub('Вертолёт сбит. Ты в подвале.', 3.5);
+    setTimeout(() => sub('Свет привлекает их. Но без света ты слепой.', 4), 3600);
+  }
+}
+
+function bindUI() {
+  document.getElementById('btnStart').onclick = () => startIntro(1);
+  const b2 = document.getElementById('btnLevel2');
+  if (b2) b2.onclick = () => startIntro(2);
+  const bn = document.getElementById('btnNext');
+  if (bn) bn.onclick = () => startIntro(2);
+  els.intro.onclick = () => { if (els.introNext.classList.contains('on')) nextIntro(); };
+  document.getElementById('btnHow').onclick = () => { showScreen('how'); };
+  document.getElementById('btnHowBack').onclick = () => { showScreen(state.mode === 'play' ? null : 'menu'); };
+  document.getElementById('btnResume').onclick = () => togglePause();
+  document.getElementById('btnRestart').onclick = () => newGame();
+  document.getElementById('btnQuit').onclick = () => { state.mode = 'menu'; showScreen('menu'); els.hud.classList.remove('on'); };
+  document.getElementById('btnAgain').onclick = () => newGame();
+  document.getElementById('btnMenu').onclick = () => { state.mode = 'menu'; showScreen('menu'); els.hud.classList.remove('on'); };
+}
+
+// ---------- init ----------
+function init() {
+  resize();
+  bindUI();
+  buildNav();
+  lights = BUNKER_LIGHTS.map(l => Object.assign({}, l));
+  resetWorld();
+  state.mode = 'menu';
+  showScreen('menu');
+  requestAnimationFrame(frame);
+}
+init();
+
+window.LO = {
+  state, get player() { return player; }, get enemies() { return enemies; },
+  get items() { return items; }, get level() { return level; },
+  get doors() { return doors; }, get bullets() { return bullets; },
+  get mouse() { return mouse; },
+  interact, exitHide, toggleFlash, sightSet,
+  newGame, die, win, takeItem, hurtPlayer, togglePause, startIntro, nextIntro, intro,
+  startChapter, giveGun, fireWeapon, reload: startReload, switchGun,
+  tick, render,
+  step(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); render(); },
+  nav: NAV, findPath, LEVELS,
+  killAll() { enemies.length = 0; }
+};
+})();
+
+</script>
+</body>
+</html>
